@@ -5,7 +5,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from redteam.snapshot import SnapshotError, load_snapshot, summarize_snapshot
+from redteam.snapshot import (
+    SnapshotError,
+    calibrate_config,
+    load_snapshot,
+    normalize_snapshot,
+    summarize_snapshot,
+)
 
 
 class SnapshotTests(unittest.TestCase):
@@ -36,6 +42,48 @@ class SnapshotTests(unittest.TestCase):
         summary = summarize_snapshot(snapshot)
         self.assertEqual(summary["neuron_count"], 8)
         self.assertIn("stake_gini", summary)
+
+    def test_parallel_array_snapshot_is_normalized(self) -> None:
+        snapshot = normalize_snapshot(
+            {
+                "netuid": 8,
+                "block": 10,
+                "uids": [0, 1, 2],
+                "stake": ["100.0α", "25.0α", "1.0α"],
+                "incentive": [0.1, 0.2, 0.3],
+                "validator_permit": [True, False, False],
+            }
+        )
+        self.assertEqual(len(snapshot["neurons"]), 3)
+        self.assertEqual(snapshot["neurons"][0]["stake"], 100.0)
+        self.assertTrue(snapshot["neurons"][0]["validator_permit"])
+
+    def test_calibration_builds_runnable_config(self) -> None:
+        snapshot = normalize_snapshot(
+            {
+                "netuid": 8,
+                "block": 10,
+                "tempo": 360,
+                "source": "unit-test",
+                "neurons": [
+                    {"uid": 0, "stake": 100.0, "incentive": 0.0, "validator_permit": True},
+                    {"uid": 1, "stake": 50.0, "incentive": 0.0, "validator_permit": True},
+                    {"uid": 2, "stake": 25.0, "incentive": 0.0, "validator_permit": True},
+                    {"uid": 3, "stake": 10.0, "incentive": 0.1, "validator_permit": False},
+                    {"uid": 4, "stake": 5.0, "incentive": 0.1, "validator_permit": False},
+                    {"uid": 5, "stake": 2.0, "incentive": 0.1, "validator_permit": False},
+                    {"uid": 6, "stake": 1.0, "incentive": 0.1, "validator_permit": False},
+                    {"uid": 7, "stake": 0.5, "incentive": 0.1, "validator_permit": False},
+                ],
+            }
+        )
+        config = calibrate_config(snapshot, rounds=10, seed=7)
+        self.assertEqual(config["num_miners"], 5)
+        self.assertEqual(config["num_validators"], 3)
+        self.assertEqual(len(config["miner_stakes"]), 5)
+        self.assertEqual(len(config["validator_stakes"]), 3)
+        self.assertGreaterEqual(sum(a["count"] for a in config["attacks"]), 1)
+        self.assertLess(sum(a["count"] for a in config["attacks"]), 5)
 
 
 if __name__ == "__main__":

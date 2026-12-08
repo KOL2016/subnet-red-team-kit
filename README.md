@@ -13,7 +13,7 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> Status: MVP for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+> Status: v0.2 for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot, and a public subnet 8 case study is included. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
 
 ---
 
@@ -42,13 +42,10 @@ cd subnet-red-team-kit
 # 1. Inspect supported attacks
 python3 -m redteam list-attacks
 
-# 2. Write an example config
-python3 -m redteam init --out examples/subnet_a.toml
-
-# 3. Run a simulation and write JSON + HTML
+# 2. Run the included demo config and write JSON + HTML
 python3 -m redteam run --config examples/subnet_a.toml --out reports/demo
 
-# 4. Open the report
+# 3. Open the report
 open reports/demo/report.html        # macOS
 xdg-open reports/demo/report.html    # Linux
 start reports\demo\report.html       # Windows
@@ -66,6 +63,39 @@ Run the tests:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+### Real snapshot path (optional)
+
+The core workflow does not need a chain. To calibrate against a real subnet, use
+the optional Bittensor SDK exporter:
+
+```bash
+# One-time export dependency
+python3 -m pip install bittensor
+
+# 1. Export a read-only metagraph snapshot
+python3 scripts/export_metagraph.py --netuid 8 --out examples/snapshot_subnet8.json
+
+# 2. Summarize the population and stake concentration
+python3 -m redteam snapshot --input examples/snapshot_subnet8.json
+
+# 3. Turn the snapshot into a runnable config
+python3 -m redteam calibrate \
+  --snapshot examples/snapshot_subnet8.json \
+  --out examples/subnet8_calibrated.json \
+  --rounds 200 \
+  --seed 42
+
+# 4. Run the calibrated simulation
+python3 -m redteam run \
+  --config examples/subnet8_calibrated.json \
+  --out reports/case_subnet8
+```
+
+See [`docs/interoperability.md`](docs/interoperability.md) for the snapshot
+schema, Python API, and GitHub Action contract, and
+[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md) for the real subnet 8
+result and sensitivity checks.
 
 ---
 
@@ -221,21 +251,68 @@ Three practical presets:
 
 Pick thresholds that match the subnet's risk tolerance. A strict gate on a small subnet may be unrealistic; a permissive gate on a high-emission subnet may hide a real leak.
 
+To adopt the gate in another repository, use the composite action:
+
+```yaml
+- uses: KOL2016/subnet-red-team-kit@master
+  with:
+    config: ci/subnet.toml
+    max-attacker-share: "0.15"
+    max-capture-ratio: "1.20"
+    min-detection-rate: "0.50"
+    max-attack-roi: "1.00"
+```
+
+The action runs the simulation and the gate in one step. Pin a commit SHA instead of `master` if you want a frozen policy.
+
+---
+
+## Real subnet case study
+
+`examples/snapshot_subnet8.json` is a public, read-only metagraph export from
+Bittensor mainnet (`finney`) at block 9,678,454. It contains 256 registered
+neurons: 128 nonzero-stake miners and 16 validators. The top validator holds
+47.07% of total alpha stake; the top five hold 95.24%.
+
+The calibrated 200-round run uses the observed stake vectors and 26 attacker
+miners. Attackers hold 20.31% of miner UIDs but capture 8.67% of rewards
+(capture ratio 0.427). The modeled attack ROI is 1.068, just above break-even.
+A strict gate passes the share and capture checks but fails detection (39.87%
+vs 60%) and ROI (1.068 vs 1.00). That is the intended output: a design can look
+robust on reward share and still pay attackers to show up.
+
+| Scenario | Attacker share | Capture ratio | Detection | Attack ROI |
+|---|---:|---:|---:|---:|
+| Real subnet 8, randomized role assignment | 8.67% | 0.427 | 39.87% | 1.068 |
+| Real subnet 8, largest stakes to attackers | 9.15% | 0.451 | 38.60% | 1.142 |
+| Real subnet 8, 50% validator collusion + largest stakes | 9.20% | 0.453 | 36.88% | 1.138 |
+| Synthetic 128-miner / 16-validator control | 8.62% | 0.424 | 39.19% | 1.049 |
+
+![Attack pressure across four subnet 8 scenarios](docs/case-subnet8-metrics.png)
+
+Full method, per-role table, caveats, and reproduction commands:
+[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md).
+
 ---
 
 ## Bittensor fit
 
 - **Track 2 relevance.** The tool is infrastructure for subnet builders, validators, and reviewers. It does not require a subnet of its own, which matches the constraint of a one-person team without a wallet or testnet TAO.
 - **Bittensor concepts modeled.** UID limits, validator stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, and stake-weighted consensus.
-- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, and live metagraph dynamics. The `snapshot` command exists to calibrate a run against a real read-only metagraph export, but the MVP does not fetch chain data itself.
+- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, and live metagraph dynamics. The core simulator never fetches chain data. `scripts/export_metagraph.py` is an optional, read-only bridge that uses the official Bittensor SDK to write a JSON snapshot; `redteam calibrate` turns that snapshot into a runnable config.
 
-A real metagraph snapshot can be summarized with:
+A metagraph snapshot can be summarized with:
 
 ```bash
-python3 -m redteam snapshot --input examples/snapshot_sample.json
+python3 -m redteam snapshot --input examples/snapshot_subnet8.json
 ```
 
-The sample is synthetic and labeled as such. Replace it with a real export before making claims about a specific subnet.
+The real snapshot reports 256 neurons, 128 nonzero-stake miners, and 16
+validators. Calibration adds 26 attacker miners, 2 colluding validators, and 2
+weight-copying validators.
+The synthetic `snapshot_sample.json` remains in the repo for tests and CI.
+Replace the sample with a current export before making claims about a specific
+subnet.
 
 ---
 
@@ -277,20 +354,29 @@ subnet-red-team-kit/
 │   ├── metrics.py       # bootstrap confidence intervals
 │   ├── report.py        # JSON + self-contained HTML renderer
 │   ├── snapshot.py      # read-only metagraph snapshot summary
+│   ├── calibrate.py     # snapshot -> runnable config
 │   ├── cli.py           # argparse CLI
 │   └── __main__.py      # python -m redteam
 ├── examples/
+│   ├── README.md
 │   ├── subnet_a.toml
 │   ├── subnet_b.toml
-│   └── snapshot_sample.json
+│   ├── snapshot_sample.json
+│   ├── snapshot_subnet8.json
+│   └── subnet8_calibrated.json
 ├── tests/
 ├── docs/
 │   ├── architecture.md
 │   ├── threat-model.md
+│   ├── interoperability.md
+│   ├── case-study-subnet8.md
+│   ├── case-subnet8-metrics.png
 │   └── 7-day-plan.md
 ├── scripts/
-│   └── check_gate.py
+│   ├── check_gate.py
+│   └── export_metagraph.py
 ├── .github/workflows/ci.yml
+├── action.yml
 ├── CHECKPOINT1_PROPOSAL.md
 ├── PITCH.md
 ├── pyproject.toml
@@ -306,8 +392,9 @@ subnet-red-team-kit/
 - Quality is a latent scalar. Real miner outputs are multi-dimensional and adversarial in ways a scalar cannot capture.
 - Detection is probabilistic and exogenous. A real subnet's detection depends on validator behavior and tooling.
 - Registration cost is an abstract reward unit. It is not TAO, alpha, or USD.
-- The MVP does not sign transactions, hold keys, or touch a live chain.
-- The default parameters are illustrative. They are not calibrated to any specific subnet.
+- The core simulator does not sign transactions, hold keys, or touch a live chain. The optional exporter performs a read-only chain query.
+- The default configs are illustrative. The subnet 8 case study is calibrated to one point-in-time snapshot, not to a prediction.
+- Miner/validator labels come from `validator_permit`. A validator with a permit but zero stake is excluded from the calibrated population; pending permits are not modeled separately.
 
 If you need chain-exact behavior, use the official Bittensor SDK and a testnet. This tool is designed to sit before that step.
 
@@ -317,7 +404,7 @@ If you need chain-exact behavior, use the official Bittensor SDK and a testnet. 
 
 This is a defensive tool. It is meant for subnet owners, validator operators, auditors, and hackathon judges to test incentive designs they control. Do not use it to plan or execute an attack on a subnet you do not own or have permission to test.
 
-The simulator never connects to a network, never reads a private key, and never submits transactions.
+The core simulator never connects to a network, never reads a private key, and never submits transactions. The optional exporter reads public chain state through the official SDK and writes a local JSON file.
 
 ---
 

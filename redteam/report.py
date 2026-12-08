@@ -137,11 +137,17 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
     config_rows = "".join(
         f"<tr><td>{html.escape(str(k))}</td><td>{html.escape(str(v))}</td></tr>"
         for k, v in config.items()
-        if k != "attacks"
+        if k not in ("attacks", "miner_stakes", "validator_stakes")
     )
     attack_config_rows = "".join(
         f"<tr><td>{html.escape(str(a.get('type')))}</td><td>{html.escape(str(a.get('count')))}</td><td>{html.escape(str(a.get('strength')))}</td></tr>"
         for a in config.get("attacks", [])
+    )
+    stake_source = config.get("stake_source")
+    source_note = (
+        f"<p><b>Stake source:</b> {html.escape(str(stake_source))}</p>"
+        if stake_source
+        else ""
     )
 
     document = f"""<!doctype html>
@@ -221,6 +227,7 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
 
   <h2>Configuration</h2>
   <div class="panel">
+    {source_note}
     <table>
       <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
       <tbody>{config_rows}</tbody>

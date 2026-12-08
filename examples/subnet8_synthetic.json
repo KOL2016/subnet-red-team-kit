@@ -1,0 +1,47 @@
+{
+  "name": "subnet-8-synthetic-128m-16v",
+  "seed": 42,
+  "rounds": 200,
+  "num_miners": 128,
+  "num_validators": 16,
+  "tempo": 360,
+  "immunity_rounds": 10,
+  "colluder_validator_fraction": 0.15,
+  "weight_copier_fraction": 0.15,
+  "stake_alpha": 1.6,
+  "quality_mean": 0.65,
+  "quality_std": 0.12,
+  "validator_noise": 0.05,
+  "detector_sensitivity": 0.7,
+  "registration_cost": 0.002,
+  "stake_source": "synthetic power-law control (stake_alpha=1.6)",
+  "consensus": "weighted_median",
+  "collusion_boost": 0.25,
+  "attacks": [
+    {
+      "type": "lazy",
+      "count": 6,
+      "strength": 0.6
+    },
+    {
+      "type": "plagiarist",
+      "count": 4,
+      "strength": 0.8
+    },
+    {
+      "type": "sybil",
+      "count": 8,
+      "strength": 0.7
+    },
+    {
+      "type": "colluder",
+      "count": 4,
+      "strength": 0.75
+    },
+    {
+      "type": "spammer",
+      "count": 4,
+      "strength": 0.6
+    }
+  ]
+}

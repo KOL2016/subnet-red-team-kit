@@ -11,7 +11,12 @@ from .attacks import ROLE_LABELS
 from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, load_config
 from .report import write_html, write_json
 from .simulator import run_simulation
-from .snapshot import SnapshotError, load_snapshot, summarize_snapshot
+from .snapshot import (
+    SnapshotError,
+    calibrate_config,
+    load_snapshot,
+    summarize_snapshot,
+)
 
 
 def _print_summary(result) -> None:
@@ -118,12 +123,51 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    try:
+        snapshot = load_snapshot(args.snapshot)
+        config = calibrate_config(
+            snapshot,
+            name=args.name,
+            rounds=args.rounds,
+            seed=args.seed,
+            stake_assignment=args.stake_assignment,
+        )
+    except SnapshotError as exc:
+        print(f"calibration error: {exc}", file=sys.stderr)
+        return 2
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
+    summary = summarize_snapshot(snapshot)
+    print(
+        json.dumps(
+            {
+                "snapshot": {
+                    "netuid": summary.get("netuid"),
+                    "block": summary.get("block"),
+                    "miner_count": summary.get("miner_count"),
+                    "validator_count": summary.get("validator_count"),
+                    "stake_gini": summary.get("stake_gini"),
+                    "top1_stake_share": summary.get("top1_stake_share"),
+                },
+                "config": str(out),
+                "attackers": sum(a["count"] for a in config["attacks"]),
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="redteam",
         description="Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms.",
     )
-    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.1.0")
+    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.2.0")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init = sub.add_parser("init", help="write an example TOML config")
@@ -150,6 +194,23 @@ def build_parser() -> argparse.ArgumentParser:
     snapshot = sub.add_parser("snapshot", help="summarize a metagraph snapshot")
     snapshot.add_argument("--input", required=True)
     snapshot.set_defaults(func=cmd_snapshot)
+
+    calibrate = sub.add_parser(
+        "calibrate",
+        help="turn a metagraph snapshot into a runnable JSON config",
+    )
+    calibrate.add_argument("--snapshot", required=True, help="read-only metagraph JSON export")
+    calibrate.add_argument("--out", default="examples/calibrated.json")
+    calibrate.add_argument("--name", default=None)
+    calibrate.add_argument("--rounds", type=int, default=200)
+    calibrate.add_argument("--seed", type=int, default=42)
+    calibrate.add_argument(
+        "--stake-assignment",
+        choices=("shuffle", "top_attackers"),
+        default="shuffle",
+        help="randomize stakes across roles or give the largest stakes to attackers",
+    )
+    calibrate.set_defaults(func=cmd_calibrate)
 
     return parser
 

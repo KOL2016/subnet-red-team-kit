@@ -48,6 +48,28 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             from_dict(raw)
 
+    def test_miner_stake_profile_must_match_population(self) -> None:
+        raw = {
+            "name": "bad",
+            "num_miners": 8,
+            "num_validators": 4,
+            "miner_stakes": [1.0, 2.0],
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        with self.assertRaises(ConfigError):
+            from_dict(raw)
+
+    def test_bad_stake_assignment_is_rejected(self) -> None:
+        raw = {
+            "name": "bad",
+            "num_miners": 8,
+            "num_validators": 4,
+            "stake_assignment": "whale",
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        with self.assertRaises(ConfigError):
+            from_dict(raw)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,7 @@ It is a pre-flight tool. It sits before a testnet deployment, not instead of one
 ## Non-goals
 
 - Bit-exact reimplementation of Bittensor consensus.
-- Live chain reads in the MVP.
+- Chain reads in the core simulator. The optional `scripts/export_metagraph.py` is a read-only bridge that writes a JSON snapshot; the simulator itself never imports `bittensor`.
 - Wallet, signing, or transaction submission.
 - Miner or validator node operation.
 - Predicting token prices or emissions in TAO.
@@ -17,10 +17,12 @@ It is a pre-flight tool. It sits before a testnet deployment, not instead of one
 ## Pipeline
 
 ```text
-TOML/JSON config
-      |
-      v
-config.py  -- validate -->  SubnetConfig
+metagraph export (optional) --> snapshot.py -- normalize/summarize --> calibrate_config()
+                                                                          |
+TOML/JSON config                                                         |
+      |                                                                  |
+      v                                                                  v
+config.py  -- validate -->  SubnetConfig  <------------------------------+
       |
       v
 attacks.py -- build population --> miners[], validators[]
@@ -54,7 +56,7 @@ report.write_json() + report.write_html()
 | `simulator.py` | Loop and result assembly | Same seed + config = same output |
 | `metrics.py` | Aggregation and bootstrap intervals | CI bounds bracket the mean in practice |
 | `report.py` | JSON and self-contained HTML | HTML has no external network dependency |
-| `snapshot.py` | Read-only metagraph snapshot summary | Missing fields fail loudly |
+| `snapshot.py` | Read-only metagraph normalization, summary, and config calibration | Missing fields fail loudly; zero-stake neurons are excluded |
 | `cli.py` | Argument parsing and exit codes | Config errors return 2, runtime errors return 1 |
 
 ## Determinism
@@ -103,19 +105,19 @@ The code is intentionally small. The easiest extensions are:
 
 1. **New attack type**: add a role to `MINER_ATTACK_TYPES`, a quality multiplier, a detectability value, and any special scoring behavior.
 2. **New consensus rule**: add a mode to `CONSENSUS_MODES` and a branch in `yuma_consensus` or a sibling function.
-3. **Real snapshot calibration**: extend `snapshot.py` to emit a config fragment from real metagraph statistics.
+3. **More calibration heuristics**: map observed incentive statistics to attack strength, not only population and stake.
 4. **CI gate**: wrap `scripts/check_gate.py` with organization-specific thresholds.
 5. **Report sections**: add SVG panels in `report.py`; keep all assets inline.
 
 ## Performance
 
-The MVP is O(rounds × validators × miners). With 200 rounds, 16 validators, and 64 miners, that is about 205k score entries per run. On a laptop this completes in well under a second. The bootstrap adds 800 resamples per metric over rounds, which is negligible.
+The core loop is O(rounds × validators × miners). With 200 rounds, 16 validators, and 128 miners, that is about 410k score entries per run. On a laptop this completes in well under a second. The bootstrap adds 800 resamples per metric over rounds, which is negligible.
 
 No parallelism is needed. That is a feature: a reviewer can read the whole pipeline in one sitting.
 
 ## Testing strategy
 
-- Unit tests for config validation, weighted median, Gini, and snapshot parsing.
+- Unit tests for config validation, weighted median, Gini, snapshot parsing, calibration, and real stake-vector handling.
 - Determinism test: same seed, identical `to_dict()`.
 - Bounded-metric test: all rates stay in [0, 1].
 - Report test: HTML is self-contained and contains no `http://` or `https://` references.

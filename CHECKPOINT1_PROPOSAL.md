@@ -114,18 +114,20 @@ The repository is not a mockup. At Checkpoint #1 it contains:
 - `redteam/simulator.py` — end-to-end loop.
 - `redteam/metrics.py` — bootstrap confidence intervals.
 - `redteam/report.py` — JSON and self-contained HTML report.
-- `redteam/snapshot.py` — read-only snapshot summary.
+- `redteam/snapshot.py` — read-only snapshot normalization, summary, and config calibration.
 - `redteam/cli.py` and `redteam/__main__.py` — CLI.
-- `examples/subnet_a.toml`, `examples/subnet_b.toml`, `examples/snapshot_sample.json`.
-- `tests/` — 19 unit and integration tests covering config, consensus, determinism, bounded metrics, report self-containment, CLI output, snapshot parsing, and gate exit codes.
+- `examples/subnet_a.toml`, `examples/subnet_b.toml`, `examples/snapshot_sample.json`, and a real subnet 8 snapshot plus calibrated configs.
+- `tests/` — 25 unit and integration tests covering config, consensus, determinism, bounded metrics, report self-containment, CLI output, snapshot parsing, calibration, gate exit codes, and real stake-vector handling.
 - `scripts/check_gate.py` — CI threshold gate.
+- `scripts/export_metagraph.py` — optional, read-only Bittensor SDK exporter.
+- `action.yml` — composite GitHub Action for one-step adoption.
 - `.github/workflows/ci.yml` — Python 3.11/3.12 test matrix and CLI smoke run.
 - `docs/architecture.md`, `docs/threat-model.md`, `README.md`, `LICENSE`, `pyproject.toml`.
 
 Verified locally:
 
 ```text
-Ran 19 tests
+Ran 25 tests
 OK
 ```
 
@@ -133,16 +135,23 @@ The demo config produces a complete JSON and HTML report. The console summary in
 
 ---
 
-## 6. What will be added by Checkpoint #2
+## 6. Checkpoint #2 plan, updated after early delivery
 
-Checkpoint #2 is a working prototype window (2026-12-14 to 2026-12-22). The plan:
+Checkpoint #2 is a working prototype window (2026-12-14 to 2026-12-22). Real
+snapshot calibration shipped early, so the remaining plan is:
 
-1. **Real snapshot calibration.** Add a documented path from a read-only metagraph export to a config fragment, with a synthetic sample clearly labeled. No chain writes.
-2. **More realistic consensus options.** Add a `mean` baseline (already config-selectable) and a documented comparison against the weighted median.
-3. **Attack interaction tests.** Sybil + collusion combined; plagiarist + spammer combined. Assert that combined attacks are not just additive.
-4. **CI gate presets.** Ship three threshold presets: `permissive`, `balanced`, `strict`, with a short rationale for each.
-5. **Report polish.** Add a "top leaking UIDs" table and a sensitivity panel showing attacker share vs. registration cost.
-6. **Demo script.** A five-minute walkthrough: change one parameter, rerun, show the report change.
+1. **Attack interaction tests.** Sybil + collusion combined; plagiarist + spammer combined. Assert that combined attacks are not just additive.
+2. **CI gate presets.** Ship three threshold presets: `permissive`, `balanced`, `strict`, with a short rationale for each.
+3. **Report polish.** Add a "top leaking UIDs" table and a sensitivity panel showing attacker share vs. registration cost.
+4. **Demo script.** A five-minute walkthrough: change one parameter, rerun, show the report change.
+5. **Real snapshot refresh.** Re-export subnet 8 near the checkpoint date and document what changed.
+
+Already landed since Checkpoint #1:
+
+- Read-only `scripts/export_metagraph.py` using the official Bittensor SDK.
+- Snapshot normalization, summary, and `redteam calibrate`.
+- A real subnet 8 case study at block 9,678,454, plus a synthetic control and two stress tests.
+- 25 tests, including calibration and real stake-vector handling.
 
 A 33-second walkthrough video is already live. A longer 2–3 minute recording can be added if time permits. The short pitch and GTM note are in `PITCH.md`.
 
@@ -152,7 +161,8 @@ A 33-second walkthrough video is already live. A longer 2–3 minute recording c
 
 - **Track 2, not Track 1.** The project does not need its own subnet, wallet, testnet TAO, or Linux node. That matches the team's actual constraints and keeps the demo reliable.
 - **Bittensor concepts.** UID limits (256), validator stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, and stake-weighted consensus.
-- **Interoperability.** Configs are plain TOML/JSON. Results are plain JSON. The report is standalone HTML. Any subnet team can adopt it without changing its stack.
+- **Interoperability.** Configs are plain TOML/JSON. Results are plain JSON. The report is standalone HTML. A read-only exporter bridges the official Bittensor SDK into the same schema, and a composite GitHub Action wraps the run and gate. Any subnet team can adopt it without changing its stack.
+- **Real-data proof.** A read-only subnet 8 snapshot at block 9,678,454 (128 nonzero-stake miners, 16 validators) is included with a 200-round calibrated run, a synthetic control, and two stress tests. The strict gate exposes a design that looks robust on reward share but still pays attackers to show up.
 - **Extensibility.** Adding an attack type requires a role, a quality multiplier, a detectability value, and optional scoring behavior. Adding a consensus rule is one branch. `docs/architecture.md` lists the extension points.
 - **Honest boundary.** The tool does not claim chain-exact behavior. It is a pre-flight design check that sits before testnet deployment.
 
@@ -164,7 +174,7 @@ A 33-second walkthrough video is already live. A longer 2–3 minute recording c
 |---|---|---|
 | Problem relevance | 10% | Directly targets emission leakage and incentive gaming in subnets; names six concrete failure modes. |
 | Practical utility | 25% | One command, no dependencies, no wallet; produces a report and a CI gate a team can use immediately. |
-| Technical execution and reliability | 25% | Deterministic simulation, validated configs, 19 tests, CI matrix, self-contained report, explicit limitations. |
+| Technical execution and reliability | 25% | Deterministic simulation, validated configs, 25 tests, CI matrix, self-contained report, real-data calibration, explicit limitations. |
 | Originality | 10% | Shifts Bittensor tooling from "run a node" to "test the incentive design"; economics-first metrics and CI-native gate. |
 | Developer experience | 15% | `python3 -m redteam` works on a clean install; clear errors; example configs; README with quickstart and metric definitions. |
 | Interoperability and extensibility | 15% | TOML/JSON in, JSON/HTML out; documented extension points; snapshot import path; no lock-in. |
@@ -191,9 +201,9 @@ No wallet, no testnet, no live node. The demo is reproducible on a judge's lapto
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Model is seen as too simplified | Judges discount the results | Document assumptions in README and architecture; show sensitivity; never claim chain-exactness |
-| Default parameters look arbitrary | Weakens credibility | Label them illustrative; provide two example configs and a snapshot calibration path |
+| Default parameters look arbitrary | Weakens credibility | Label them illustrative; ship a real subnet 8 calibration, a synthetic control, and documented sensitivity checks |
 | Single-person team | Limited scope | Narrow MVP; zero dependencies; tests and CI; focus on one workflow done well |
-| Hackathon time window | Checkpoint #2 slips | Core simulator already runs; remaining work is calibration, tests, and report polish |
+| Hackathon time window | Checkpoint #2 slips | Core simulator and real-data calibration already run; remaining work is interaction tests and report polish |
 | Security misuse | Tool used to plan attacks | Defensive framing, no network/key/transaction code, explicit authorized-use section |
 
 ---

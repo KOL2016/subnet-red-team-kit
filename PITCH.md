@@ -47,18 +47,30 @@ Track 2 asks for developer tools and infrastructure. This is testing infrastruct
 - **Economics, not just accuracy.** The report measures reward share, capture ratio, Gini, detection rate, false-positive rate, and attack ROI. A design can be accurate and still pay attackers.
 - **CI-native.** The gate turns an incentive regression into a failed pull request. That is different from a dashboard or a one-off notebook.
 - **Deterministic and auditable.** One seed and one config produce the same `result.json`. A judge or auditor can reproduce every number.
-- **Zero-dependency deployment.** The core runs on a clean Python install, which matters for reviewers who do not want to set up a Bittensor environment.
+- **Zero-dependency core.** The simulator runs on a clean Python install, which matters for reviewers who do not want to set up a Bittensor environment. The optional exporter is the only component that imports the official SDK.
 
 The model is a transparent approximation, not a bit-exact replica of mainnet consensus. The README and `docs/architecture.md` state exactly what is and is not modeled.
 
 ---
 
+## Interoperability
+
+- **Plain inputs and outputs.** Configs are TOML or JSON. Results are JSON. Reports are standalone HTML with no external assets. A team can inspect, diff, archive, or feed every artifact into another tool.
+- **Read-only Bittensor bridge.** `scripts/export_metagraph.py` uses the official SDK to export a metagraph snapshot. `redteam snapshot` summarizes it. `redteam calibrate` turns it into a runnable config with the observed miner and validator stake vectors.
+- **No lock-in.** The core never imports `bittensor`, never needs a wallet, and never writes to a chain. A judge can run the entire demo offline.
+- **CI-native packaging.** The repo ships a composite GitHub Action (`action.yml`) so another project can run the simulation and enforce the gate in one step.
+- **Extension points.** New attack roles, consensus rules, report panels, and gate presets are isolated modules, documented in `docs/architecture.md`.
+
+---
+
 ## Evidence
 
-- 19 unit and integration tests pass locally and in GitHub Actions.
+- 25 unit and integration tests pass locally and in GitHub Actions.
+- A real, read-only subnet 8 snapshot (Bittensor mainnet, block 9,678,454; 128 nonzero-stake miners, 16 validators) was calibrated and run for 200 rounds with 26 attacker miners. Attackers held 20.31% of miner UIDs and captured 8.67% of rewards (capture ratio 0.427), but attack ROI was 1.068 — still above break-even.
+- A strict gate on that run passes the share and capture checks but fails detection (39.87% vs 60%) and ROI (1.068 vs 1.00). The mismatch is the product: a design can look robust on reward share and still pay attackers to show up.
 - The demo config (seed 42, 200 rounds, 64 miners, 16 validators, 26 attackers) produces: attacker reward share 0.2046, capture ratio 0.5036, Gini 0.2997, detection rate 0.3915, false-positive rate 0.0078, attack ROI 3.3261.
 - The CI gate passes the demo under a permissive policy and fails it under a strict policy, by design.
-- GitHub Pages hosts the demo page and a 33-second walkthrough video.
+- GitHub Pages hosts the demo page, the real subnet 8 case study, and a 33-second walkthrough video.
 
 ---
 
@@ -72,7 +84,7 @@ Target users, in order of urgency:
 
 The first motion is direct design partnerships: run a free audit for a handful of subnet teams, publish an anonymized benchmark, and let the report and CI integration spread through validator and builder communities. The CLI is the top of the funnel; the report is the shareable artifact.
 
-No claim of existing customers or revenue is made. This is a hackathon MVP.
+No claim of existing customers or revenue is made. This is a hackathon prototype.
 
 ---
 
@@ -90,8 +102,8 @@ Revenue does not depend on emissions. The customer is a team that already has an
 
 ## Roadmap
 
-- **v0.2 — Calibrate.** Real read-only metagraph exports, policy packs for common subnet families, documented mapping from metrics to design decisions.
-- **v0.3 — Compare.** Hosted run history, side-by-side design comparison, GitHub App check with the delta on every pull request.
+- **v0.2 — Calibrate (landed).** Read-only metagraph export, snapshot normalization, config calibration, and a real subnet 8 case study. Next: policy packs for common subnet families and a documented mapping from metrics to design decisions.
+- **v0.3 — Compare (next).** Hosted run history, side-by-side design comparison, GitHub App check with the delta on every pull request.
 - **v0.4 — Audit.** Team permissions, signed audit exports, public benchmark index.
 
 ---

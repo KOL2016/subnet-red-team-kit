@@ -1,0 +1,52 @@
+name: Subnet Red Team Check
+description: Run a local adversarial simulation and fail when incentive risk exceeds thresholds.
+author: Subnet Red Team Kit
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  config:
+    description: Path to a TOML or JSON subnet config, relative to the caller workspace.
+    required: true
+  out:
+    description: Directory for result.json and report.html.
+    required: false
+    default: reports/redteam
+  max-attacker-share:
+    description: Maximum mean attacker reward share.
+    required: false
+    default: "0.18"
+  max-capture-ratio:
+    description: Maximum mean capture ratio.
+    required: false
+    default: "1.20"
+  min-detection-rate:
+    description: Minimum mean detection rate.
+    required: false
+    default: "0.45"
+  max-attack-roi:
+    description: Maximum mean attack ROI.
+    required: false
+    default: "2.00"
+
+runs:
+  using: composite
+  steps:
+    - name: Install Subnet Red Team Kit
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+    - name: Run simulation
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: redteam run --config "${{ inputs.config }}" --out "${{ inputs.out }}" --quiet
+    - name: Check incentive gate
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        python "${{ github.action_path }}/scripts/check_gate.py" \
+          "${{ inputs.out }}/result.json" \
+          --max-attacker-share "${{ inputs.max-attacker-share }}" \
+          --max-capture-ratio "${{ inputs.max-capture-ratio }}" \
+          --min-detection-rate "${{ inputs.min-detection-rate }}" \
+          --max-attack-roi "${{ inputs.max-attack-roi }}"

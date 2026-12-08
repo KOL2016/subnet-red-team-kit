@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "subnet-red-team-kit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,6 +24,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4"]
+snapshot = ["bittensor>=11.0"]
 
 [project.scripts]
 redteam = "redteam.cli:main"

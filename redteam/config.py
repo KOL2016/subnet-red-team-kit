@@ -8,6 +8,7 @@ install on Windows, macOS, Linux, and CI.
 from __future__ import annotations
 
 import json
+import math
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +49,10 @@ class SubnetConfig:
     validator_noise: float = 0.05
     detector_sensitivity: float = 0.7
     registration_cost: float = 0.002
+    miner_stakes: tuple[float, ...] = field(default_factory=tuple)
+    validator_stakes: tuple[float, ...] = field(default_factory=tuple)
+    stake_source: str = ""
+    stake_assignment: str = "shuffle"
     consensus: str = "weighted_median"
     collusion_boost: float = 0.25
     attacks: tuple[AttackSpec, ...] = field(default_factory=tuple)
@@ -105,8 +110,30 @@ class SubnetConfig:
             raise ConfigError("detector_sensitivity must be between 0 and 1")
         if self.registration_cost < 0:
             raise ConfigError("registration_cost must be >= 0")
+        if self.miner_stakes:
+            if len(self.miner_stakes) != self.num_miners:
+                raise ConfigError(
+                    "miner_stakes length must match num_miners "
+                    f"({len(self.miner_stakes)} != {self.num_miners})"
+                )
+            if any(not math.isfinite(x) or x < 0 for x in self.miner_stakes):
+                raise ConfigError("miner_stakes must contain finite non-negative numbers")
+            if sum(self.miner_stakes) <= 0:
+                raise ConfigError("miner_stakes must sum to a positive value")
+        if self.validator_stakes:
+            if len(self.validator_stakes) != self.num_validators:
+                raise ConfigError(
+                    "validator_stakes length must match num_validators "
+                    f"({len(self.validator_stakes)} != {self.num_validators})"
+                )
+            if any(not math.isfinite(x) or x < 0 for x in self.validator_stakes):
+                raise ConfigError("validator_stakes must contain finite non-negative numbers")
+            if sum(self.validator_stakes) <= 0:
+                raise ConfigError("validator_stakes must sum to a positive value")
         if self.immunity_rounds < 0:
             raise ConfigError("immunity_rounds must be >= 0")
+        if self.stake_assignment not in ("shuffle", "top_attackers"):
+            raise ConfigError("stake_assignment must be 'shuffle' or 'top_attackers'")
         seen: set[str] = set()
         for attack in self.attacks:
             if attack.type not in MINER_ATTACK_TYPES:
@@ -123,7 +150,7 @@ class SubnetConfig:
                 raise ConfigError(f"attack {attack.type!r} strength must be between 0 and 1")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "name": self.name,
             "seed": self.seed,
             "rounds": self.rounds,
@@ -139,6 +166,8 @@ class SubnetConfig:
             "validator_noise": self.validator_noise,
             "detector_sensitivity": self.detector_sensitivity,
             "registration_cost": self.registration_cost,
+            "stake_source": self.stake_source,
+            "stake_assignment": self.stake_assignment,
             "consensus": self.consensus,
             "collusion_boost": self.collusion_boost,
             "attacks": [
@@ -146,6 +175,11 @@ class SubnetConfig:
                 for a in self.attacks
             ],
         }
+        if self.miner_stakes:
+            data["miner_stakes"] = [round(x, 12) for x in self.miner_stakes]
+        if self.validator_stakes:
+            data["validator_stakes"] = [round(x, 12) for x in self.validator_stakes]
+        return data
 
 
 def _as_float(raw: dict[str, Any], key: str, default: float) -> float:
@@ -160,6 +194,20 @@ def _as_int(raw: dict[str, Any], key: str, default: int) -> int:
     if not isinstance(value, int):
         raise ConfigError(f"{key} must be an integer")
     return value
+
+
+def _as_float_list(raw: dict[str, Any], key: str) -> list[float]:
+    value = raw.get(key, [])
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ConfigError(f"{key} must be a list of numbers")
+    parsed: list[float] = []
+    for i, item in enumerate(value):
+        if not isinstance(item, (int, float)) or isinstance(item, bool):
+            raise ConfigError(f"{key}[{i}] must be a number")
+        parsed.append(float(item))
+    return parsed
 
 
 def from_dict(raw: dict[str, Any]) -> SubnetConfig:
@@ -185,12 +233,19 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
             raise ConfigError(f"attack {attack_type!r} strength must be a number")
         attacks.append(AttackSpec(attack_type, count, float(strength)))
 
+    miner_stakes = _as_float_list(raw, "miner_stakes")
+    validator_stakes = _as_float_list(raw, "validator_stakes")
+    num_miners = _as_int(raw, "num_miners", len(miner_stakes) if miner_stakes else 64)
+    num_validators = _as_int(
+        raw, "num_validators", len(validator_stakes) if validator_stakes else 16
+    )
+
     config = SubnetConfig(
         name=str(raw.get("name", "demo-subnet")),
         seed=_as_int(raw, "seed", 42),
         rounds=_as_int(raw, "rounds", 200),
-        num_miners=_as_int(raw, "num_miners", 64),
-        num_validators=_as_int(raw, "num_validators", 16),
+        num_miners=num_miners,
+        num_validators=num_validators,
         tempo=_as_int(raw, "tempo", 360),
         immunity_rounds=_as_int(raw, "immunity_rounds", 10),
         colluder_validator_fraction=_as_float(raw, "colluder_validator_fraction", 0.15),
@@ -201,6 +256,10 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         validator_noise=_as_float(raw, "validator_noise", 0.05),
         detector_sensitivity=_as_float(raw, "detector_sensitivity", 0.7),
         registration_cost=_as_float(raw, "registration_cost", 0.002),
+        miner_stakes=tuple(miner_stakes),
+        validator_stakes=tuple(validator_stakes),
+        stake_source=str(raw.get("stake_source", "")),
+        stake_assignment=str(raw.get("stake_assignment", "shuffle")),
         consensus=str(raw.get("consensus", "weighted_median")),
         collusion_boost=_as_float(raw, "collusion_boost", 0.25),
         attacks=tuple(attacks),

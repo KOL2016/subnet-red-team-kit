@@ -87,6 +87,7 @@
     <nav class="nav-links" aria-label="Primary">
       <a href="#demo">Demo</a>
       <a href="#how">How it works</a>
+      <a href="#case">Case study</a>
       <a href="#attacks">Attacks</a>
       <a href="#users">Users</a>
       <a href="#roadmap">Roadmap</a>
@@ -104,7 +105,7 @@
     <div class="chips">
       <span class="chip red">2026 Bittensor Global Hackathon</span>
       <span class="chip">Python 3.11+</span>
-      <span class="chip">Zero runtime dependencies</span>
+      <span class="chip">Zero core dependencies</span>
       <span class="chip">No wallet</span>
       <span class="chip">No testnet TAO</span>
       <span class="chip">No WSL2</span>
@@ -144,6 +145,24 @@
     </div>
   </section>
 
+  <section id="case">
+    <div class="wrap">
+      <h2>Calibrated on a real subnet, not a toy.</h2>
+      <p class="sub">The included snapshot is a read-only export from Bittensor mainnet subnet 8 at block 9,678,454: 128 nonzero-stake miners, 16 validators, and an extreme stake curve. The simulator keeps the observed stake vectors and adds 26 attacker miners.</p>
+      <div class="metrics">
+        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">8.67%</div><div class="hint">20.31% of miner UIDs</div></div>
+        <div class="metric"><div class="label">Capture ratio</div><div class="value">0.427×</div><div class="hint">under-rewarded per UID</div></div>
+        <div class="metric teal"><div class="label">Detection rate</div><div class="value">39.87%</div><div class="hint">mean across 200 rounds</div></div>
+        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">1.068×</div><div class="hint">still above break-even</div></div>
+      </div>
+      <div class="preview">
+        <img src="case-subnet8-metrics.png" alt="Bar charts comparing attacker reward share, attack ROI, and detection rate across four subnet 8 scenarios.">
+      </div>
+      <div class="note"><b>The useful result is the mismatch.</b> Attackers capture less reward per UID than honest miners, yet the modeled attack still returns 1.068× after registration cost. A strict gate passes share and capture checks but fails detection and ROI. That is the review conversation this tool is built to start.</div>
+      <p class="sub" style="margin-top:18px"><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/case-study-subnet8.md">Read the full case study, method, sensitivity checks, and reproduction commands →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">Snapshot schema, Python API, and GitHub Action guide →</a></p>
+    </div>
+  </section>
+
   <section id="attacks">
     <div class="wrap">
       <h2>Six miner archetypes. One validator attack.</h2>
@@ -177,7 +196,7 @@
       <h2>From one command to a team workflow.</h2>
       <p class="sub">The MVP is deliberately narrow. Each step below adds a capability a subnet team already pays for elsewhere: calibration, comparison, and audit evidence.</p>
       <div class="grid3">
-        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate</h3><p>Real read-only metagraph exports, policy packs for common subnet families, and a documented mapping from report metrics to design decisions.</p></div>
+        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate (landed)</h3><p>Read-only metagraph export, snapshot normalization, config calibration, and a real subnet 8 case study. Next: policy packs and a documented metrics-to-design mapping.</p></div>
         <div class="card"><div class="num">2</div><h3>v0.3 · Compare</h3><p>Hosted run history and side-by-side design comparison, plus a GitHub App check that comments the delta on every pull request.</p></div>
         <div class="card"><div class="num">3</div><h3>v0.4 · Audit</h3><p>Team permissions, signed audit exports, and a public benchmark index of incentive designs. The report becomes evidence, not just a chart.</p></div>
       </div>
@@ -204,13 +223,20 @@ xdg-open reports/demo/report.html
 python3 scripts/check_gate.py \
   reports/demo/result.json \
   --max-attacker-share 0.25 \
-  --max-attack-roi 4.00</pre>
+  --max-attack-roi 4.00
+
+<span class="c"># 5. optional: calibrate on a real metagraph</span>
+python3 scripts/export_metagraph.py \
+  --netuid 8 --out examples/snapshot_subnet8.json
+python3 -m redteam calibrate \
+  --snapshot examples/snapshot_subnet8.json \
+  --out examples/subnet8_calibrated.json</pre>
         <div class="card">
           <h3>What is in the box</h3>
-          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, a CI gate, 19 tests, and two example configs.</p>
-          <p style="margin-bottom:10px"><b>Runtime:</b> Python standard library only.</p>
+          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, a CI gate, 25 tests, and a real subnet 8 case study.</p>
+          <p style="margin-bottom:10px"><b>Runtime:</b> Python standard library only. The optional exporter is the only component that imports the Bittensor SDK.</p>
           <p style="margin-bottom:10px"><b>Model boundary:</b> a transparent approximation of Yuma-style consensus, not a bit-exact replica of mainnet.</p>
-          <p><b>Data path:</b> optional read-only metagraph snapshot summary; no wallet and no chain writes.</p>
+          <p><b>Data path:</b> read-only metagraph export → normalized snapshot → calibrated config → report. No wallet and no chain writes.</p>
         </div>
       </div>
       <div class="preview">
@@ -222,7 +248,7 @@ python3 scripts/check_gate.py \
   <footer>
     <div class="wrap foot">
       <div>Subnet Red Team Kit · 2026 Bittensor Global Hackathon · Track 2</div>
-      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md">short pitch</a></div>
+      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md">short pitch</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">interoperability</a></div>
     </div>
   </footer>
 </main>

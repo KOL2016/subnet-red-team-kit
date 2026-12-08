@@ -61,7 +61,29 @@ def _honest_quality(config: SubnetConfig, rng: random.Random) -> float:
 def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
     miners: list[Miner] = []
     uid = 0
-    honest_stakes = power_law_stakes(config.honest_miner_count, config.stake_alpha, rng)
+    stake_pool = list(config.miner_stakes) if config.miner_stakes else None
+    honest_pool: list[float] | None = None
+    attacker_pool: list[float] | None = None
+    if stake_pool is not None:
+        if config.stake_assignment == "top_attackers":
+            sorted_pool = sorted(stake_pool, reverse=True)
+            attacker_count = sum(attack.count for attack in config.attacks)
+            attacker_pool = sorted_pool[:attacker_count]
+            honest_pool = sorted_pool[attacker_count:]
+            rng.shuffle(attacker_pool)
+            rng.shuffle(honest_pool)
+        else:
+            # Preserve the observed distribution while randomizing which role
+            # gets which stake. The seed makes the assignment reproducible.
+            rng.shuffle(stake_pool)
+            honest_pool = stake_pool[: config.honest_miner_count]
+            attacker_pool = stake_pool[config.honest_miner_count :]
+
+    honest_stakes = (
+        power_law_stakes(config.honest_miner_count, config.stake_alpha, rng)
+        if stake_pool is None
+        else []
+    )
 
     for i in range(config.honest_miner_count):
         miners.append(
@@ -69,22 +91,32 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                 uid=uid,
                 role="honest",
                 quality=_honest_quality(config, rng),
-                stake=honest_stakes[i],
+                stake=honest_pool[i] if honest_pool is not None else honest_stakes[i],
             )
         )
         uid += 1
 
+    attack_cursor = 0
     for attack in config.attacks:
-        attack_stakes = power_law_stakes(attack.count, config.stake_alpha, rng)
+        attack_stakes = (
+            power_law_stakes(attack.count, config.stake_alpha, rng)
+            if stake_pool is None
+            else []
+        )
         for i in range(attack.count):
             base_quality = _honest_quality(config, rng)
             quality = _clip(base_quality * QUALITY_MULTIPLIER[attack.type])
-            # Sybils split stake across many identities; colluders look normal.
-            stake = attack_stakes[i]
-            if attack.type == "sybil":
-                stake *= 0.08
-            elif attack.type == "colluder":
-                stake *= 1.50
+            if attacker_pool is not None:
+                # Real snapshot stakes already encode Sybil splitting and
+                # colluder concentration. Do not apply synthetic multipliers.
+                stake = attacker_pool[attack_cursor]
+            else:
+                stake = attack_stakes[i]
+                # Sybils split stake across many identities; colluders look normal.
+                if attack.type == "sybil":
+                    stake *= 0.08
+                elif attack.type == "colluder":
+                    stake *= 1.50
             miners.append(
                 Miner(
                     uid=uid,
@@ -96,6 +128,7 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                 )
             )
             uid += 1
+            attack_cursor += 1
 
     # Re-normalize miner stake to 1 for interpretable metrics.
     total = sum(m.stake for m in miners)
@@ -108,22 +141,52 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
 def build_validators(config: SubnetConfig, rng: random.Random) -> list[Validator]:
     validators: list[Validator] = []
     uid = 0
-    stakes = power_law_stakes(config.num_validators, config.stake_alpha, rng)
+    stake_pool = list(config.validator_stakes) if config.validator_stakes else None
+    honest_pool: list[float] | None = None
+    attacker_pool: list[float] | None = None
+    if stake_pool is not None:
+        if config.stake_assignment == "top_attackers":
+            sorted_pool = sorted(stake_pool, reverse=True)
+            attacker_count = config.colluder_validator_count + config.weight_copier_count
+            attacker_pool = sorted_pool[:attacker_count]
+            honest_pool = sorted_pool[attacker_count:]
+            rng.shuffle(attacker_pool)
+            rng.shuffle(honest_pool)
+        else:
+            rng.shuffle(stake_pool)
+            honest_pool = stake_pool[: config.honest_validator_count]
+            attacker_pool = stake_pool[config.honest_validator_count :]
+
+    stakes = (
+        power_law_stakes(config.num_validators, config.stake_alpha, rng)
+        if stake_pool is None
+        else []
+    )
 
     for i in range(config.honest_validator_count):
-        validators.append(Validator(uid=uid, role="honest", stake=stakes[uid]))
+        validators.append(
+            Validator(
+                uid=uid,
+                role="honest",
+                stake=honest_pool[i] if honest_pool is not None else stakes[uid],
+            )
+        )
         uid += 1
 
+    attacker_cursor = 0
     for i in range(config.colluder_validator_count):
         validators.append(
             Validator(
                 uid=uid,
                 role="colluder",
-                stake=stakes[uid],
+                stake=attacker_pool[attacker_cursor]
+                if attacker_pool is not None
+                else stakes[uid],
                 group=i % 3,
             )
         )
         uid += 1
+        attacker_cursor += 1
 
     honest_indices = [v.uid for v in validators if v.role == "honest"]
     for _ in range(config.weight_copier_count):
@@ -132,11 +195,14 @@ def build_validators(config: SubnetConfig, rng: random.Random) -> list[Validator
             Validator(
                 uid=uid,
                 role="weight_copier",
-                stake=stakes[uid],
+                stake=attacker_pool[attacker_cursor]
+                if attacker_pool is not None
+                else stakes[uid],
                 copied_from=source,
             )
         )
         uid += 1
+        attacker_cursor += 1
 
     total = sum(v.stake for v in validators)
     if total > 0:

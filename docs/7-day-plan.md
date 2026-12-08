@@ -17,8 +17,8 @@ Status: **done in the workspace**.
 - [x] Stake-weighted median consensus and Gini.
 - [x] Reward accounting and attack ROI.
 - [x] JSON + self-contained HTML report.
-- [x] CLI: `init`, `run`, `report`, `list-attacks`, `snapshot`.
-- [x] 19 unit and integration tests.
+- [x] CLI: `init`, `run`, `report`, `list-attacks`, `snapshot`, `calibrate`.
+- [x] 25 unit and integration tests, including calibration.
 - [x] CI workflow for Python 3.11/3.12.
 - [x] README, architecture, threat model.
 - [x] `CHECKPOINT1_PROPOSAL.md` draft.
@@ -29,12 +29,12 @@ Exit criterion: `python3 -m unittest discover -s tests -v` passes, and `reports/
 
 ## Day 2 — 2026-12-09: submit Checkpoint #1
 
-- [ ] Put the project in the empty GitHub repository and confirm the URL is public or judge-accessible.
-- [ ] Replace the repository placeholder in `CHECKPOINT1_PROPOSAL.md`.
-- [ ] Run the quickstart from a clean copy of the repo (simulate a judge).
-- [ ] Record a 60–90 second screen capture: `list-attacks` → `run` → open report → change one parameter → rerun.
-- [ ] Submit the proposal on HackQuest before 23:59 UTC+8.
-- [ ] Save the submission confirmation.
+- [x] Put the project in the empty GitHub repository and confirm the URL is public or judge-accessible.
+- [x] Replace the repository placeholder in `CHECKPOINT1_PROPOSAL.md`.
+- [x] Run the quickstart from a clean copy of the repo (simulate a judge).
+- [x] Record a 33-second screen capture: CLI run → metrics → report → attack library.
+- [x] Submit the proposal on HackQuest before 23:59 UTC+8.
+- [x] Save the submission confirmation.
 
 Exit criterion: HackQuest shows a submitted Checkpoint #1, and the repository URL resolves.
 
@@ -42,12 +42,12 @@ Exit criterion: HackQuest shows a submitted Checkpoint #1, and the repository UR
 
 ## Day 3 — 2026-12-10: real snapshot calibration
 
-- [ ] Define a small, documented snapshot schema (already in `snapshot.py`).
-- [ ] Produce one real read-only metagraph export or clearly label the synthetic sample as synthetic.
-- [ ] Add `redteam calibrate` or a documented script that turns snapshot statistics into a config fragment.
-- [ ] Add an integration test that a snapshot-derived config validates.
+- [x] Define a small, documented snapshot schema (already in `snapshot.py`).
+- [x] Produce one real read-only metagraph export at subnet 8, block 9,678,454.
+- [x] Add `redteam calibrate` and `scripts/export_metagraph.py`.
+- [x] Add an integration test that a snapshot-derived config validates.
 
-Exit criterion: a config can be generated from a snapshot without hand-editing every field.
+Exit criterion: a config can be generated from a snapshot without hand-editing every field. **Done.**
 
 ---
 

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from redteam.cli import main
-from redteam.config import DEFAULT_TOML, load_config
+from redteam.config import DEFAULT_TOML, AttackSpec, SubnetConfig, load_config
 from redteam.report import write_html
 from redteam.simulator import run_simulation
 
@@ -70,6 +70,37 @@ class SimulatorTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue((out_dir / "result.json").exists())
             self.assertTrue((out_dir / "report.html").exists())
+
+
+    def test_real_stake_profile_is_used_and_normalized(self) -> None:
+        config = SubnetConfig(
+            name="real-profile",
+            num_miners=6,
+            num_validators=3,
+            miner_stakes=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+            validator_stakes=(1.0, 2.0, 3.0),
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        result = run_simulation(config, rounds=5, seed=1)
+        self.assertEqual(len(result.miners), 6)
+        self.assertEqual(len(result.validators), 3)
+        self.assertAlmostEqual(sum(m["stake"] for m in result.miners), 1.0, places=5)
+        self.assertAlmostEqual(sum(v["stake"] for v in result.validators), 1.0, places=5)
+
+    def test_top_attacker_assignment_gives_largest_validator_stake_to_attacker(self) -> None:
+        config = SubnetConfig(
+            name="stake-capture",
+            num_miners=6,
+            num_validators=4,
+            colluder_validator_fraction=0.25,
+            weight_copier_fraction=0.25,
+            validator_stakes=(1.0, 2.0, 3.0, 100.0),
+            stake_assignment="top_attackers",
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        result = run_simulation(config, rounds=3, seed=1)
+        largest = max(result.validators, key=lambda v: v["stake"])
+        self.assertNotEqual(largest["role"], "honest")
 
 
 if __name__ == "__main__":
