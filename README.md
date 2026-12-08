@@ -89,6 +89,10 @@ false_positive_rate        0.0070   95% CI [0.0035, 0.0105]
 attack_roi                 3.5631   95% CI [3.3986, 3.7346]
 ```
 
+## Report preview
+
+![Subnet Red Team Kit demo report](docs/demo-report.png)
+
 The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 22% of rewards. The `capture_ratio` of 0.54 says they are under-rewarded relative to their UID share. `attack_roi` of 3.56 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
 
 ---
