@@ -144,7 +144,7 @@ Checkpoint #2 is a working prototype window (2026-12-14 to 2026-12-22). The plan
 5. **Report polish.** Add a "top leaking UIDs" table and a sensitivity panel showing attacker share vs. registration cost.
 6. **Demo script.** A five-minute walkthrough: change one parameter, rerun, show the report change.
 
-By final submission, the repo will also include a 2–3 minute demo video, a live walkthrough, and a short pitch/GTM note.
+A 33-second walkthrough video is already live. A longer 2–3 minute recording can be added if time permits. The short pitch and GTM note are in `PITCH.md`.
 
 ---
 
@@ -164,7 +164,7 @@ By final submission, the repo will also include a 2–3 minute demo video, a liv
 |---|---|---|
 | Problem relevance | 10% | Directly targets emission leakage and incentive gaming in subnets; names six concrete failure modes. |
 | Practical utility | 25% | One command, no dependencies, no wallet; produces a report and a CI gate a team can use immediately. |
-| Technical execution and reliability | 25% | Deterministic simulation, validated configs, 17+ tests, CI matrix, self-contained report, explicit limitations. |
+| Technical execution and reliability | 25% | Deterministic simulation, validated configs, 19 tests, CI matrix, self-contained report, explicit limitations. |
 | Originality | 10% | Shifts Bittensor tooling from "run a node" to "test the incentive design"; economics-first metrics and CI-native gate. |
 | Developer experience | 15% | `python3 -m redteam` works on a clean install; clear errors; example configs; README with quickstart and metric definitions. |
 | Interoperability and extensibility | 15% | TOML/JSON in, JSON/HTML out; documented extension points; snapshot import path; no lock-in. |
@@ -207,7 +207,8 @@ This is new work created during the 2026 Bittensor Global Hackathon. It does not
 ## 12. Links
 
 - Repository: https://github.com/KOL2016/subnet-red-team-kit
-- Demo video: added at final submission
+- Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
 - Report preview: `docs/demo-report.png`
 - Architecture: `docs/architecture.md`
 - Threat model: `docs/threat-model.md`
