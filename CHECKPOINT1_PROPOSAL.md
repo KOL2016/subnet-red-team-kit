@@ -207,6 +207,7 @@ This is new work created during the 2026 Bittensor Global Hackathon. It does not
 
 - Repository: https://github.com/KOL2016/subnet-red-team-kit
 - Demo video: added at final submission
+- Report preview: `docs/demo-report.png`
 - Architecture: `docs/architecture.md`
 - Threat model: `docs/threat-model.md`
 - Quickstart: `README.md`
