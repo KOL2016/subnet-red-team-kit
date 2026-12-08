@@ -2,6 +2,8 @@
 
 **Adversarial testing and a CI gate for Bittensor-style subnet incentive mechanisms.**
 
+Repository: https://github.com/KOL2016/subnet-red-team-kit
+
 Most subnet teams discover that their incentive design is gameable after launch: a lazy miner still earns, a plagiarist copies the best model, a Sybil farm captures emissions, or colluding validators push a favorite UID. By then, the damage is on-chain and expensive to reverse.
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
