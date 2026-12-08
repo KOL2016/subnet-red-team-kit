@@ -247,7 +247,8 @@ subnet-red-team-kit/
 ├── tests/
 ├── docs/
 │   ├── architecture.md
-│   └── threat-model.md
+│   ├── threat-model.md
+│   └── 7-day-plan.md
 ├── scripts/
 │   └── check_gate.py
 ├── .github/workflows/ci.yml
