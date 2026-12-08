@@ -27,7 +27,7 @@ There is currently no lightweight, offline tool that lets a subnet team ask "wha
 
 ## Quickstart
 
-Requirements: Python 3.11 or newer. No third-party runtime dependencies.
+Requirements: Python 3.11 or newer. No third-party runtime dependencies. On Windows, use `python` instead of `python3`.
 
 ```bash
 cd subnet-red-team-kit
