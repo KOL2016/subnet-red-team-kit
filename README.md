@@ -353,8 +353,7 @@ subnet-red-team-kit/
 │   ├── simulator.py     # end-to-end simulation loop
 │   ├── metrics.py       # bootstrap confidence intervals
 │   ├── report.py        # JSON + self-contained HTML renderer
-│   ├── snapshot.py      # read-only metagraph snapshot summary
-│   ├── calibrate.py     # snapshot -> runnable config
+│   ├── snapshot.py      # metagraph normalization, summary, calibration
 │   ├── cli.py           # argparse CLI
 │   └── __main__.py      # python -m redteam
 ├── examples/
