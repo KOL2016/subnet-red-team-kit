@@ -4,7 +4,8 @@
 
 Repository: https://github.com/KOL2016/subnet-red-team-kit  
 Demo site: https://kol2016.github.io/subnet-red-team-kit/  
-Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4  
+Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
 
 ![Subnet Red Team Kit logo](assets/logo.png)
 
@@ -81,16 +82,20 @@ Example output from the demo config:
 
 ```
 Subnet: demo-subnet-a
-Rounds: 60   Miners: 64   Validators: 16
+Rounds: 200   Miners: 64   Validators: 16
 Attackers: 26   Honest: 38
 ----------------------------------------------------------------
-attacker_reward_share      0.2197   95% CI [0.2089, 0.2326]
-honest_reward_share        0.7803   95% CI [0.7674, 0.7910]
-capture_ratio              0.5409   95% CI [0.5140, 0.5699]
-gini                       0.2832   95% CI [0.2699, 0.2958]
-detection_rate             0.3372   95% CI [0.2923, 0.3788]
-false_positive_rate        0.0070   95% CI [0.0035, 0.0105]
-attack_roi                 3.5631   95% CI [3.3986, 3.7346]
+attacker_reward_share      0.2046   95% CI [0.1993, 0.2095]
+honest_reward_share        0.7954   95% CI [0.7898, 0.8002]
+capture_ratio              0.5036   95% CI [0.4898, 0.5152]
+gini                       0.2997   95% CI [0.2935, 0.3050]
+detection_rate             0.3915   95% CI [0.3731, 0.4083]
+false_positive_rate        0.0078   95% CI [0.0058, 0.0096]
+attack_roi                 3.3261   95% CI [3.2401, 3.4048]
+----------------------------------------------------------------
+lazy           uids=  8 reward_share=5.36% detected=37.50%
+plagiarist     uids=  6 reward_share=5.06% detected=66.67%
+sybil          uids= 12 reward_share=9.07% detected=41.67%
 ```
 
 ## Report preview
@@ -234,6 +239,30 @@ The sample is synthetic and labeled as such. Replace it with a real export befor
 
 ---
 
+## Who uses it, and how it can sustain itself
+
+Target users are small subnet teams that cannot justify a testnet fleet just to test an emission curve. Three concrete segments:
+
+- **Subnet teams before launch.** Run the simulator against two or three candidate scoring rules, compare capture ratio and attack ROI, then keep the chosen thresholds in CI.
+- **Validators and auditors.** Use a standard attack suite and a reproducible report as evidence in a design review, grant application, or incident post-mortem.
+- **Accelerators and ecosystem programs.** Apply one gate across a portfolio of subnet teams and flag designs that pay attackers before those teams spend on a launch.
+
+The commercial path is open-core, not token-dependent:
+
+- The CLI, simulator, and report format stay MIT-licensed. That is the top of the funnel and the reproducibility layer judges and auditors need.
+- A paid team workspace can add hosted runs, saved policy packs, historical comparison across commits, SSO, and audit logs. Planned pricing is a per-subnet monthly seat, with a free tier for public subnets.
+- One-off design audits and paid workshops cover the early period before the hosted product exists.
+
+Go-to-market starts with direct design partnerships: run a free audit for a handful of subnet teams, publish the anonymized benchmark, and let the report and CI integration spread through validator and builder communities. The roadmap is deliberately narrow:
+
+1. **v0.2** — calibrate against real read-only metagraph exports and add a policy-pack format for common subnet families.
+2. **v0.3** — hosted run history, side-by-side design comparison, and GitHub App checks.
+3. **v0.4** — team permissions, audit export, and a public benchmark index of incentive designs.
+
+The project does not depend on emissions for revenue. It sells a testing workflow to teams that already have an incentive design to defend.
+
+---
+
 ## Repository layout
 
 ```text
@@ -263,6 +292,7 @@ subnet-red-team-kit/
 │   └── check_gate.py
 ├── .github/workflows/ci.yml
 ├── CHECKPOINT1_PROPOSAL.md
+├── PITCH.md
 ├── pyproject.toml
 ├── LICENSE
 └── README.md

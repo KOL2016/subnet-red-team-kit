@@ -40,7 +40,8 @@
   .video-card{margin:8px 0 56px;background:#0b132b;border-radius:18px;padding:10px;box-shadow:0 24px 60px rgba(11,19,43,.18)}
   video{display:block;width:100%;height:auto;border-radius:10px;background:#050810}
   .video-note{display:flex;justify-content:space-between;gap:12px;color:#aab4c5;font-size:12px;padding:10px 6px 2px}
-  section{padding:26px 0}
+  section{padding:26px 0;scroll-margin-top:78px}
+  [id]{scroll-margin-top:78px}
   h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;letter-spacing:-.025em;margin:0 0 12px}
   .sub{color:var(--muted);max-width:720px;margin:0 0 24px}
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -87,6 +88,8 @@
       <a href="#demo">Demo</a>
       <a href="#how">How it works</a>
       <a href="#attacks">Attacks</a>
+      <a href="#users">Users</a>
+      <a href="#roadmap">Roadmap</a>
       <a href="#quickstart">Quickstart</a>
       <a class="btn btn-red" href="https://github.com/KOL2016/subnet-red-team-kit">GitHub</a>
     </nav>
@@ -156,6 +159,31 @@
     </div>
   </section>
 
+  <section id="users">
+    <div class="wrap">
+      <h2>Built for the team that owns the emission curve.</h2>
+      <p class="sub">The tool is useful before a subnet has users, validators, or a treasury. That is the point: the cheapest time to find a reward leak is while the design is still a file.</p>
+      <div class="grid3">
+        <div class="card"><h3>Subnet teams</h3><p>Compare two or three scoring rules before launch. Keep the chosen attacker-share and ROI thresholds in CI so a later parameter change cannot silently reopen the leak.</p></div>
+        <div class="card"><h3>Validators and auditors</h3><p>Run a standard attack suite and attach a reproducible report to a design review, grant application, or post-mortem. Same seed, same config, same numbers.</p></div>
+        <div class="card"><h3>Accelerators</h3><p>Apply one gate across a portfolio. Flag the teams that pay attackers before those teams spend money on a testnet fleet.</p></div>
+      </div>
+      <div class="note"><b>Open-core model.</b> The CLI, simulator, and report format stay MIT-licensed. A planned team workspace adds hosted runs, policy packs, commit-to-commit comparison, SSO, and audit logs. Revenue comes from testing workflows, not from emissions.</div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="wrap">
+      <h2>From one command to a team workflow.</h2>
+      <p class="sub">The MVP is deliberately narrow. Each step below adds a capability a subnet team already pays for elsewhere: calibration, comparison, and audit evidence.</p>
+      <div class="grid3">
+        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate</h3><p>Real read-only metagraph exports, policy packs for common subnet families, and a documented mapping from report metrics to design decisions.</p></div>
+        <div class="card"><div class="num">2</div><h3>v0.3 · Compare</h3><p>Hosted run history and side-by-side design comparison, plus a GitHub App check that comments the delta on every pull request.</p></div>
+        <div class="card"><div class="num">3</div><h3>v0.4 · Audit</h3><p>Team permissions, signed audit exports, and a public benchmark index of incentive designs. The report becomes evidence, not just a chart.</p></div>
+      </div>
+    </div>
+  </section>
+
   <section id="quickstart">
     <div class="wrap">
       <h2>One command. No chain.</h2>
@@ -194,7 +222,7 @@ python3 scripts/check_gate.py \
   <footer>
     <div class="wrap foot">
       <div>Subnet Red Team Kit · 2026 Bittensor Global Hackathon · Track 2</div>
-      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a></div>
+      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md">short pitch</a></div>
     </div>
   </footer>
 </main>

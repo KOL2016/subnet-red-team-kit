@@ -1,0 +1,110 @@
+# Subnet Red Team Kit — Short Pitch
+
+**Track 2 — Bittensor Developer Tools & Infrastructure**
+
+---
+
+## One line
+
+A local, deterministic red-team simulator that tells a subnet team how much emission leaks to lazy miners, plagiarists, Sybils, colluders, spammers, and weight-copying validators — before they deploy.
+
+---
+
+## The problem
+
+A Bittensor subnet is an incentive system, not just a piece of software. The emission curve, validator scoring, registration cost, immunity period, and stake distribution all interact. A design can look reasonable in a spec and still pay the wrong behavior.
+
+Today, testing those failure modes usually means deploying to testnet, registering UIDs, running miners and validators, and waiting. That is slow and expensive for a small team. There is no lightweight, offline tool that answers "what happens if 20% of my miners are Sybils?" in one command.
+
+The people with this problem are subnet owners designing emissions, validator operators reviewing scoring rules, auditors reviewing incentive design, and accelerators comparing teams.
+
+---
+
+## The product
+
+The kit takes a subnet description and a set of attacker archetypes, runs a deterministic local simulation, and produces:
+
+- a console summary with 95% bootstrap confidence intervals;
+- `result.json` with round-by-round data and per-attack breakdowns;
+- `report.html`, a self-contained report with inline CSS and SVG;
+- a CI gate that fails when attacker reward share, capture ratio, detection rate, or attack ROI crosses a threshold.
+
+The core workflow has zero third-party runtime dependencies and runs on Python 3.11+ on Windows, macOS, and Linux. It needs no wallet, no testnet TAO, no WSL2, and no live chain connection.
+
+```bash
+python3 -m redteam run --config examples/subnet_a.toml --out reports/demo
+python3 scripts/check_gate.py reports/demo/result.json \
+  --max-attacker-share 0.25 --max-attack-roi 4.00
+```
+
+---
+
+## Why this is Track 2
+
+Track 2 asks for developer tools and infrastructure. This is testing infrastructure for the part of a subnet that ordinary code tests miss: the economics.
+
+- **Attack archetypes as first-class config.** `lazy`, `plagiarist`, `sybil`, `colluder`, `spammer`, and `weight_copier` compose in one TOML file. No node setup.
+- **Economics, not just accuracy.** The report measures reward share, capture ratio, Gini, detection rate, false-positive rate, and attack ROI. A design can be accurate and still pay attackers.
+- **CI-native.** The gate turns an incentive regression into a failed pull request. That is different from a dashboard or a one-off notebook.
+- **Deterministic and auditable.** One seed and one config produce the same `result.json`. A judge or auditor can reproduce every number.
+- **Zero-dependency deployment.** The core runs on a clean Python install, which matters for reviewers who do not want to set up a Bittensor environment.
+
+The model is a transparent approximation, not a bit-exact replica of mainnet consensus. The README and `docs/architecture.md` state exactly what is and is not modeled.
+
+---
+
+## Evidence
+
+- 19 unit and integration tests pass locally and in GitHub Actions.
+- The demo config (seed 42, 200 rounds, 64 miners, 16 validators, 26 attackers) produces: attacker reward share 0.2046, capture ratio 0.5036, Gini 0.2997, detection rate 0.3915, false-positive rate 0.0078, attack ROI 3.3261.
+- The CI gate passes the demo under a permissive policy and fails it under a strict policy, by design.
+- GitHub Pages hosts the demo page and a 33-second walkthrough video.
+
+---
+
+## Market and go-to-market
+
+Target users, in order of urgency:
+
+1. **Subnet teams before launch.** They are still choosing scoring rules and cannot justify a testnet fleet for an economics experiment.
+2. **Validators and auditors.** They need a standard attack suite and a reproducible report for design reviews.
+3. **Accelerators and ecosystem programs.** They need one gate across a portfolio of teams.
+
+The first motion is direct design partnerships: run a free audit for a handful of subnet teams, publish an anonymized benchmark, and let the report and CI integration spread through validator and builder communities. The CLI is the top of the funnel; the report is the shareable artifact.
+
+No claim of existing customers or revenue is made. This is a hackathon MVP.
+
+---
+
+## Business model
+
+Open-core:
+
+- The CLI, simulator, and report format stay MIT-licensed.
+- A planned paid team workspace adds hosted runs, policy packs, commit-to-commit comparison, SSO, and audit logs. Planned pricing is a per-subnet monthly seat, with a free tier for public subnets.
+- One-off design audits and workshops cover the period before the hosted product exists.
+
+Revenue does not depend on emissions. The customer is a team that already has an incentive design to defend.
+
+---
+
+## Roadmap
+
+- **v0.2 — Calibrate.** Real read-only metagraph exports, policy packs for common subnet families, documented mapping from metrics to design decisions.
+- **v0.3 — Compare.** Hosted run history, side-by-side design comparison, GitHub App check with the delta on every pull request.
+- **v0.4 — Audit.** Team permissions, signed audit exports, public benchmark index.
+
+---
+
+## Team
+
+Solo builder. Responsible for the simulator, tests, CI, report renderer, demo video, and documentation. The project is new work created during the 2026 Bittensor Global Hackathon and does not reuse a previously awarded project.
+
+---
+
+## Links
+
+- Repository: https://github.com/KOL2016/subnet-red-team-kit
+- Demo site: https://kol2016.github.io/subnet-red-team-kit/
+- Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- Checkpoint #1 proposal: https://github.com/KOL2016/subnet-red-team-kit/blob/master/CHECKPOINT1_PROPOSAL.md
