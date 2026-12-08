@@ -1,0 +1,291 @@
+# Subnet Red Team Kit
+
+**Adversarial testing and a CI gate for Bittensor-style subnet incentive mechanisms.**
+
+Most subnet teams discover that their incentive design is gameable after launch: a lazy miner still earns, a plagiarist copies the best model, a Sybil farm captures emissions, or colluding validators push a favorite UID. By then, the damage is on-chain and expensive to reverse.
+
+Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
+
+> Status: MVP for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+
+---
+
+## Why this exists
+
+Bittensor subnets compete on incentive design. A subnet's emission curve, validator scoring, registration cost, immunity period, and stake distribution interact. A design that looks fine on paper can still leak rewards to:
+
+- miners that return low-effort outputs;
+- miners that copy the top miner's output;
+- Sybil operators that split stake across many UIDs;
+- miner-validator collusion rings;
+- spam miners that flood the candidate pool;
+- validators that copy another validator's weights instead of evaluating.
+
+There is currently no lightweight, offline tool that lets a subnet team ask "what happens if 20% of my miners are Sybils?" and get a number they can compare across designs. This project is that tool.
+
+---
+
+## Quickstart
+
+Requirements: Python 3.11 or newer. No third-party runtime dependencies.
+
+```bash
+cd subnet-red-team-kit
+
+# 1. Inspect supported attacks
+python3 -m redteam list-attacks
+
+# 2. Write an example config
+python3 -m redteam init --out examples/subnet_a.toml
+
+# 3. Run a simulation and write JSON + HTML
+python3 -m redteam run --config examples/subnet_a.toml --out reports/demo
+
+# 4. Open the report
+open reports/demo/report.html        # macOS
+xdg-open reports/demo/report.html    # Linux
+start reports\demo\report.html       # Windows
+```
+
+Optional editable install:
+
+```bash
+python3 -m pip install -e .
+redteam run --config examples/subnet_a.toml --out reports/demo
+```
+
+Run the tests:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## What you get
+
+`redteam run` writes two files:
+
+- `result.json` — full configuration, round-by-round metrics, per-attack breakdown, miner and validator populations.
+- `report.html` — a self-contained HTML report with inline CSS and SVG. No CDN, no JavaScript, no external assets. It opens offline.
+
+The console also prints a summary with 95% bootstrap confidence intervals.
+
+Example output from the demo config:
+
+```
+Subnet: demo-subnet-a
+Rounds: 60   Miners: 64   Validators: 16
+Attackers: 26   Honest: 38
+----------------------------------------------------------------
+attacker_reward_share      0.2197   95% CI [0.2089, 0.2326]
+honest_reward_share        0.7803   95% CI [0.7674, 0.7910]
+capture_ratio              0.5409   95% CI [0.5140, 0.5699]
+gini                       0.2832   95% CI [0.2699, 0.2958]
+detection_rate             0.3372   95% CI [0.2923, 0.3788]
+false_positive_rate        0.0070   95% CI [0.0035, 0.0105]
+attack_roi                 3.5631   95% CI [3.3986, 3.7346]
+```
+
+The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 22% of rewards. The `capture_ratio` of 0.54 says they are under-rewarded relative to their UID share. `attack_roi` of 3.56 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
+
+---
+
+## Attack library
+
+| Attack | Actor | What it models | Main lever |
+|---|---|---|---|
+| `lazy` | Miner | Low-effort output with reduced quality | `strength`, `detector_sensitivity` |
+| `plagiarist` | Miner | Copies a high-quality output; near-honest score | Detection difficulty |
+| `sybil` | Miner | Many low-stake identities splitting one operator's stake | `registration_cost` |
+| `colluder` | Miner + validator | Ring votes for its own members and penalizes outsiders | `collusion_boost`, group size |
+| `spammer` | Miner | High-volume low-quality submissions | Quality multiplier |
+| `weight_copier` | Validator | Copies an honest validator's weights instead of evaluating | `weight_copier_fraction` |
+
+Attack types are intentionally small and composable. The goal is not to enumerate every possible exploit; it is to make the common economic failure modes measurable.
+
+---
+
+## Configuration
+
+Configs are TOML (preferred) or JSON. See `examples/subnet_a.toml` and `examples/subnet_b.toml`.
+
+```toml
+name = "my-subnet"
+seed = 42
+rounds = 200
+num_miners = 64
+num_validators = 16
+tempo = 360
+immunity_rounds = 10
+
+colluder_validator_fraction = 0.15
+weight_copier_fraction = 0.15
+
+stake_alpha = 1.6              # heavy-tailed stake distribution
+quality_mean = 0.65
+quality_std = 0.12
+validator_noise = 0.05
+detector_sensitivity = 0.70
+registration_cost = 0.002      # abstract reward units per attacking UID
+consensus = "weighted_median"  # or "mean"
+collusion_boost = 0.25
+
+[[attacks]]
+type = "sybil"
+count = 12
+strength = 0.70
+```
+
+All fields are validated before a run. Invalid attack names, counts that leave no honest miner, impossible validator fractions, and out-of-range probabilities fail fast with a clear error.
+
+---
+
+## Metrics
+
+| Metric | Definition | Why it matters |
+|---|---|---|
+| `attacker_reward_share` | Share of gross rewards going to attacker UIDs | Direct measure of value leakage |
+| `honest_reward_share` | Share going to honest miners | Complement of the above |
+| `capture_ratio` | Attacker reward share / attacker UID share | >1 means attackers are over-rewarded per UID |
+| `gini` | Gini coefficient of miner rewards | Concentration and inequality |
+| `consensus_deviation` | Stake-weighted mean absolute deviation from consensus | How much validator scores disagree |
+| `detection_rate` | Detected attackers / all attackers | Detector effectiveness |
+| `false_positive_rate` | Detected honest miners / all honest miners | Cost of over-detection |
+| `attack_roi` | Net attacker reward / modeled registration cost | Whether the attack pays |
+
+Confidence intervals are bootstrap estimates over rounds. They describe simulation noise, not real-world uncertainty.
+
+---
+
+## How the model works
+
+1. **Population.** Honest miners get quality drawn from a normal distribution. Attackers get role-specific quality multipliers. Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`.
+2. **Detection.** After the immunity window, each attacker is detected with probability `detector_sensitivity × detectability × (0.5 + 0.5 × strength)`. Honest miners have a small false-positive probability.
+3. **Validator scoring.** Honest validators score quality plus noise. Colluders boost miners in their group and penalize outsiders. Weight copiers copy an honest validator's row with small noise.
+4. **Consensus.** A stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. This is the Yuma-style idea, simplified.
+5. **Accounting.** Gross rewards are the normalized consensus weights. Attackers pay `registration_cost` per UID; `attack_roi` uses net reward over total cost.
+6. **Reporting.** Round metrics are aggregated with bootstrap confidence intervals and rendered to JSON + HTML.
+
+The code is deliberately readable. If a judge or a subnet team disagrees with an assumption, they can change one function and rerun.
+
+---
+
+## CI gate
+
+The intended production use is a threshold check, not a dashboard. A team can add a step like:
+
+```bash
+python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --quiet
+python3 scripts/check_gate.py reports/ci/result.json \
+  --max-attacker-share 0.15 \
+  --max-capture-ratio 1.20 \
+  --min-detection-rate 0.50 \
+  --max-attack-roi 1.00
+```
+
+`scripts/check_gate.py` is intentionally small: it reads `result.json`, compares the mean metrics to thresholds, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade.
+
+The demo config is intentionally leaky: 20% attacker reward share, 3.3x attack ROI. The strict gate above fails on it, which is the point. For a permissive smoke check that the pipeline runs end to end:
+
+```bash
+python3 scripts/check_gate.py reports/demo/result.json \
+  --max-attacker-share 0.25 \
+  --max-capture-ratio 1.20 \
+  --min-detection-rate 0.35 \
+  --max-attack-roi 4.00
+```
+
+Three practical presets:
+
+| Preset | Attacker share | Capture ratio | Detection rate | Attack ROI |
+|---|---:|---:|---:|---:|
+| Permissive | 0.25 | 1.20 | 0.35 | 4.00 |
+| Balanced | 0.18 | 1.00 | 0.45 | 2.00 |
+| Strict | 0.10 | 0.80 | 0.60 | 1.00 |
+
+Pick thresholds that match the subnet's risk tolerance. A strict gate on a small subnet may be unrealistic; a permissive gate on a high-emission subnet may hide a real leak.
+
+---
+
+## Bittensor fit
+
+- **Track 2 relevance.** The tool is infrastructure for subnet builders, validators, and reviewers. It does not require a subnet of its own, which matches the constraint of a one-person team without a wallet or testnet TAO.
+- **Bittensor concepts modeled.** UID limits, validator stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, and stake-weighted consensus.
+- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, and live metagraph dynamics. The `snapshot` command exists to calibrate a run against a real read-only metagraph export, but the MVP does not fetch chain data itself.
+
+A real metagraph snapshot can be summarized with:
+
+```bash
+python3 -m redteam snapshot --input examples/snapshot_sample.json
+```
+
+The sample is synthetic and labeled as such. Replace it with a real export before making claims about a specific subnet.
+
+---
+
+## Repository layout
+
+```text
+subnet-red-team-kit/
+├── redteam/
+│   ├── config.py        # TOML/JSON loading and validation
+│   ├── models.py        # dataclasses for miners, validators, rounds, results
+│   ├── attacks.py       # population builders and attack parameters
+│   ├── consensus.py     # weighted median, Yuma-style aggregation, Gini
+│   ├── scoring.py       # validator scoring, detection, reward accounting
+│   ├── simulator.py     # end-to-end simulation loop
+│   ├── metrics.py       # bootstrap confidence intervals
+│   ├── report.py        # JSON + self-contained HTML renderer
+│   ├── snapshot.py      # read-only metagraph snapshot summary
+│   ├── cli.py           # argparse CLI
+│   └── __main__.py      # python -m redteam
+├── examples/
+│   ├── subnet_a.toml
+│   ├── subnet_b.toml
+│   └── snapshot_sample.json
+├── tests/
+├── docs/
+│   ├── architecture.md
+│   └── threat-model.md
+├── scripts/
+│   └── check_gate.py
+├── .github/workflows/ci.yml
+├── CHECKPOINT1_PROPOSAL.md
+├── pyproject.toml
+├── LICENSE
+└── README.md
+```
+
+---
+
+## Limitations and honesty
+
+- This is a **model**, not a chain simulator. Numbers are useful for relative comparison, not for predicting mainnet emissions.
+- Quality is a latent scalar. Real miner outputs are multi-dimensional and adversarial in ways a scalar cannot capture.
+- Detection is probabilistic and exogenous. A real subnet's detection depends on validator behavior and tooling.
+- Registration cost is an abstract reward unit. It is not TAO, alpha, or USD.
+- The MVP does not sign transactions, hold keys, or touch a live chain.
+- The default parameters are illustrative. They are not calibrated to any specific subnet.
+
+If you need chain-exact behavior, use the official Bittensor SDK and a testnet. This tool is designed to sit before that step.
+
+---
+
+## Security and ethics
+
+This is a defensive tool. It is meant for subnet owners, validator operators, auditors, and hackathon judges to test incentive designs they control. Do not use it to plan or execute an attack on a subnet you do not own or have permission to test.
+
+The simulator never connects to a network, never reads a private key, and never submits transactions.
+
+---
+
+## Hackathon disclosure
+
+This project is new work created during the 2026 Bittensor Global Hackathon. It does not reuse a previously awarded project. If that changes, this section and the submission form will be updated before the final deadline.
+
+---
+
+## License
+
+MIT. See `LICENSE`.

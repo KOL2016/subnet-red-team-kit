@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "subnet-red-team-kit"
+version = "0.1.0"
+description = "Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Subnet Red Team Kit contributors" }]
+keywords = ["bittensor", "subnet", "security", "simulation", "red-team", "incentive-design"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+redteam = "redteam.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["redteam*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

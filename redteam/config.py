@@ -1,0 +1,264 @@
+"""Configuration loading and validation for Subnet Red Team Kit.
+
+The project deliberately supports TOML (Python 3.11+) and JSON so the core
+simulator has no third-party runtime dependencies. That keeps the tool easy to
+install on Windows, macOS, Linux, and CI.
+"""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+class ConfigError(ValueError):
+    """Raised when a subnet configuration is invalid."""
+
+
+MINER_ATTACK_TYPES = ("lazy", "plagiarist", "sybil", "colluder", "spammer")
+VALIDATOR_ATTACK_TYPES = ("weight_copier",)
+ALL_ATTACK_TYPES = MINER_ATTACK_TYPES + VALIDATOR_ATTACK_TYPES
+CONSENSUS_MODES = ("weighted_median", "mean")
+
+
+@dataclass(frozen=True)
+class AttackSpec:
+    type: str
+    count: int
+    strength: float = 0.7
+
+
+@dataclass(frozen=True)
+class SubnetConfig:
+    name: str = "demo-subnet"
+    seed: int = 42
+    rounds: int = 200
+    num_miners: int = 64
+    num_validators: int = 16
+    tempo: int = 360
+    immunity_rounds: int = 10
+    colluder_validator_fraction: float = 0.15
+    weight_copier_fraction: float = 0.15
+    stake_alpha: float = 1.6
+    quality_mean: float = 0.65
+    quality_std: float = 0.12
+    validator_noise: float = 0.05
+    detector_sensitivity: float = 0.7
+    registration_cost: float = 0.002
+    consensus: str = "weighted_median"
+    collusion_boost: float = 0.25
+    attacks: tuple[AttackSpec, ...] = field(default_factory=tuple)
+
+    @property
+    def miner_attack_count(self) -> int:
+        return sum(a.count for a in self.attacks if a.type in MINER_ATTACK_TYPES)
+
+    @property
+    def honest_miner_count(self) -> int:
+        return self.num_miners - self.miner_attack_count
+
+    @property
+    def colluder_validator_count(self) -> int:
+        return round(self.num_validators * self.colluder_validator_fraction)
+
+    @property
+    def weight_copier_count(self) -> int:
+        return round(self.num_validators * self.weight_copier_fraction)
+
+    @property
+    def honest_validator_count(self) -> int:
+        return self.num_validators - self.colluder_validator_count - self.weight_copier_count
+
+    def validate(self) -> None:
+        if not self.name.strip():
+            raise ConfigError("name must not be empty")
+        if self.rounds < 1:
+            raise ConfigError("rounds must be >= 1")
+        if self.num_miners < 2:
+            raise ConfigError("num_miners must be >= 2")
+        if self.num_validators < 3:
+            raise ConfigError("num_validators must be >= 3")
+        if not 0 <= self.colluder_validator_fraction <= 1:
+            raise ConfigError("colluder_validator_fraction must be between 0 and 1")
+        if not 0 <= self.weight_copier_fraction <= 1:
+            raise ConfigError("weight_copier_fraction must be between 0 and 1")
+        if self.colluder_validator_fraction + self.weight_copier_fraction > 1:
+            raise ConfigError("colluder + weight copier fractions must be <= 1")
+        if self.honest_validator_count < 1:
+            raise ConfigError("at least one honest validator is required")
+        if self.miner_attack_count >= self.num_miners:
+            raise ConfigError("attack count must leave at least one honest miner")
+        if self.consensus not in CONSENSUS_MODES:
+            raise ConfigError(f"consensus must be one of {CONSENSUS_MODES}")
+        if self.stake_alpha <= 1:
+            raise ConfigError("stake_alpha must be > 1 for a heavy-tailed stake distribution")
+        if not 0 <= self.quality_mean <= 1:
+            raise ConfigError("quality_mean must be between 0 and 1")
+        if self.quality_std < 0:
+            raise ConfigError("quality_std must be >= 0")
+        if not 0 <= self.validator_noise <= 1:
+            raise ConfigError("validator_noise must be between 0 and 1")
+        if not 0 <= self.detector_sensitivity <= 1:
+            raise ConfigError("detector_sensitivity must be between 0 and 1")
+        if self.registration_cost < 0:
+            raise ConfigError("registration_cost must be >= 0")
+        if self.immunity_rounds < 0:
+            raise ConfigError("immunity_rounds must be >= 0")
+        seen: set[str] = set()
+        for attack in self.attacks:
+            if attack.type not in MINER_ATTACK_TYPES:
+                raise ConfigError(
+                    f"unknown miner attack type: {attack.type!r}; "
+                    f"expected one of {MINER_ATTACK_TYPES}"
+                )
+            if attack.type in seen:
+                raise ConfigError(f"duplicate attack type: {attack.type}")
+            seen.add(attack.type)
+            if attack.count < 1:
+                raise ConfigError(f"attack {attack.type!r} count must be >= 1")
+            if not 0 <= attack.strength <= 1:
+                raise ConfigError(f"attack {attack.type!r} strength must be between 0 and 1")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "seed": self.seed,
+            "rounds": self.rounds,
+            "num_miners": self.num_miners,
+            "num_validators": self.num_validators,
+            "tempo": self.tempo,
+            "immunity_rounds": self.immunity_rounds,
+            "colluder_validator_fraction": self.colluder_validator_fraction,
+            "weight_copier_fraction": self.weight_copier_fraction,
+            "stake_alpha": self.stake_alpha,
+            "quality_mean": self.quality_mean,
+            "quality_std": self.quality_std,
+            "validator_noise": self.validator_noise,
+            "detector_sensitivity": self.detector_sensitivity,
+            "registration_cost": self.registration_cost,
+            "consensus": self.consensus,
+            "collusion_boost": self.collusion_boost,
+            "attacks": [
+                {"type": a.type, "count": a.count, "strength": a.strength}
+                for a in self.attacks
+            ],
+        }
+
+
+def _as_float(raw: dict[str, Any], key: str, default: float) -> float:
+    value = raw.get(key, default)
+    if not isinstance(value, (int, float)):
+        raise ConfigError(f"{key} must be a number")
+    return float(value)
+
+
+def _as_int(raw: dict[str, Any], key: str, default: int) -> int:
+    value = raw.get(key, default)
+    if not isinstance(value, int):
+        raise ConfigError(f"{key} must be an integer")
+    return value
+
+
+def from_dict(raw: dict[str, Any]) -> SubnetConfig:
+    if not isinstance(raw, dict):
+        raise ConfigError("configuration root must be an object")
+
+    attacks_raw = raw.get("attacks", [])
+    if not isinstance(attacks_raw, list):
+        raise ConfigError("attacks must be a list of tables")
+
+    attacks: list[AttackSpec] = []
+    for item in attacks_raw:
+        if not isinstance(item, dict):
+            raise ConfigError("each attack must be an object")
+        attack_type = item.get("type")
+        if not isinstance(attack_type, str):
+            raise ConfigError("attack.type must be a string")
+        count = item.get("count")
+        if not isinstance(count, int):
+            raise ConfigError(f"attack {attack_type!r} count must be an integer")
+        strength = item.get("strength", 0.7)
+        if not isinstance(strength, (int, float)):
+            raise ConfigError(f"attack {attack_type!r} strength must be a number")
+        attacks.append(AttackSpec(attack_type, count, float(strength)))
+
+    config = SubnetConfig(
+        name=str(raw.get("name", "demo-subnet")),
+        seed=_as_int(raw, "seed", 42),
+        rounds=_as_int(raw, "rounds", 200),
+        num_miners=_as_int(raw, "num_miners", 64),
+        num_validators=_as_int(raw, "num_validators", 16),
+        tempo=_as_int(raw, "tempo", 360),
+        immunity_rounds=_as_int(raw, "immunity_rounds", 10),
+        colluder_validator_fraction=_as_float(raw, "colluder_validator_fraction", 0.15),
+        weight_copier_fraction=_as_float(raw, "weight_copier_fraction", 0.15),
+        stake_alpha=_as_float(raw, "stake_alpha", 1.6),
+        quality_mean=_as_float(raw, "quality_mean", 0.65),
+        quality_std=_as_float(raw, "quality_std", 0.12),
+        validator_noise=_as_float(raw, "validator_noise", 0.05),
+        detector_sensitivity=_as_float(raw, "detector_sensitivity", 0.7),
+        registration_cost=_as_float(raw, "registration_cost", 0.002),
+        consensus=str(raw.get("consensus", "weighted_median")),
+        collusion_boost=_as_float(raw, "collusion_boost", 0.25),
+        attacks=tuple(attacks),
+    )
+    config.validate()
+    return config
+
+
+def load_config(path: str | Path) -> SubnetConfig:
+    path = Path(path)
+    if not path.exists():
+        raise ConfigError(f"configuration file not found: {path}")
+    suffix = path.suffix.lower()
+    try:
+        raw_bytes = path.read_bytes()
+        if suffix == ".toml":
+            raw = tomllib.loads(raw_bytes.decode("utf-8"))
+        elif suffix == ".json":
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        else:
+            raise ConfigError("configuration must be .toml or .json")
+    except (tomllib.TOMLDecodeError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"failed to parse {path}: {exc}") from exc
+    return from_dict(raw)
+
+
+DEFAULT_TOML = """\
+# Subnet Red Team Kit — example configuration
+name = "demo-subnet-a"
+seed = 42
+rounds = 200
+num_miners = 64
+num_validators = 16
+tempo = 360
+immunity_rounds = 10
+colluder_validator_fraction = 0.15
+weight_copier_fraction = 0.15
+stake_alpha = 1.6
+quality_mean = 0.65
+quality_std = 0.12
+validator_noise = 0.05
+detector_sensitivity = 0.70
+registration_cost = 0.002
+consensus = "weighted_median"
+collusion_boost = 0.25
+
+[[attacks]]
+type = "lazy"
+count = 8
+strength = 0.60
+
+[[attacks]]
+type = "plagiarist"
+count = 6
+strength = 0.80
+
+[[attacks]]
+type = "sybil"
+count = 12
+strength = 0.70
+"""

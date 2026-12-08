@@ -1,0 +1,164 @@
+"""Command-line interface for Subnet Red Team Kit."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .attacks import ROLE_LABELS
+from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, load_config
+from .report import write_html, write_json
+from .simulator import run_simulation
+from .snapshot import SnapshotError, load_snapshot, summarize_snapshot
+
+
+def _print_summary(result) -> None:
+    summary = result.summary
+    print("")
+    print(f"Subnet: {summary.get('config_name')}")
+    print(f"Rounds: {summary.get('rounds')}   Miners: {summary.get('miner_count')}   Validators: {summary.get('validator_count')}")
+    print(f"Attackers: {summary.get('attacker_count')}   Honest: {summary.get('honest_count')}")
+    print("-" * 64)
+    for key in (
+        "attacker_reward_share",
+        "honest_reward_share",
+        "capture_ratio",
+        "gini",
+        "detection_rate",
+        "false_positive_rate",
+        "attack_roi",
+    ):
+        block = summary.get(key, {})
+        mean = block.get("mean", 0.0)
+        low = block.get("ci95_low", 0.0)
+        high = block.get("ci95_high", 0.0)
+        print(f"{key:24s} {mean:8.4f}   95% CI [{low:.4f}, {high:.4f}]")
+    print("-" * 64)
+    for role, stats in sorted(result.per_attack.items()):
+        print(
+            f"{role:14s} uids={int(stats['uids']):3d} "
+            f"reward_share={stats['final_reward_share_of_subnet']:.2%} "
+            f"detected={stats['final_detection_rate']:.2%}"
+        )
+    print("")
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists() and not args.force:
+        print(f"refusing to overwrite existing file: {out} (use --force)", file=sys.stderr)
+        return 2
+    out.write_text(DEFAULT_TOML, encoding="utf-8")
+    print(f"wrote example config to {out}")
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        result = run_simulation(config, rounds=args.rounds, seed=args.seed)
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"simulation failed: {exc}", file=sys.stderr)
+        return 1
+
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = write_json(result.to_dict(), out_dir / "result.json")
+    html_path = write_html(result.to_dict(), out_dir / "report.html")
+
+    if not args.quiet:
+        _print_summary(result)
+        print(f"JSON: {json_path}")
+        print(f"HTML: {html_path}")
+    return 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    source = Path(args.input)
+    if not source.exists():
+        print(f"input not found: {source}", file=sys.stderr)
+        return 2
+    try:
+        data = json.loads(source.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        print(f"invalid JSON: {exc}", file=sys.stderr)
+        return 2
+    out = write_html(data, args.out)
+    print(f"wrote HTML report to {out}")
+    return 0
+
+
+def cmd_list_attacks(args: argparse.Namespace) -> int:
+    print("Miner attacks:")
+    for attack in ALL_ATTACK_TYPES:
+        if attack == "weight_copier":
+            continue
+        print(f"  {attack:14s} {ROLE_LABELS.get(attack, attack)}")
+    print("Validator attacks:")
+    print(f"  {'weight_copier':14s} {ROLE_LABELS['weight_copier']}")
+    return 0
+
+
+def cmd_snapshot(args: argparse.Namespace) -> int:
+    try:
+        snapshot = load_snapshot(args.input)
+    except SnapshotError as exc:
+        print(f"snapshot error: {exc}", file=sys.stderr)
+        return 2
+    summary = summarize_snapshot(snapshot)
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="redteam",
+        description="Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms.",
+    )
+    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.1.0")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    init = sub.add_parser("init", help="write an example TOML config")
+    init.add_argument("--out", default="examples/subnet_a.toml")
+    init.add_argument("--force", action="store_true")
+    init.set_defaults(func=cmd_init)
+
+    run = sub.add_parser("run", help="run a simulation and write JSON + HTML reports")
+    run.add_argument("--config", required=True, help="path to a .toml or .json subnet config")
+    run.add_argument("--out", default="reports/latest", help="output directory")
+    run.add_argument("--rounds", type=int, default=None, help="override config rounds")
+    run.add_argument("--seed", type=int, default=None, help="override config seed")
+    run.add_argument("--quiet", action="store_true")
+    run.set_defaults(func=cmd_run)
+
+    report = sub.add_parser("report", help="render an HTML report from result.json")
+    report.add_argument("--input", required=True)
+    report.add_argument("--out", required=True)
+    report.set_defaults(func=cmd_report)
+
+    list_attacks = sub.add_parser("list-attacks", help="list supported attack types")
+    list_attacks.set_defaults(func=cmd_list_attacks)
+
+    snapshot = sub.add_parser("snapshot", help="summarize a metagraph snapshot")
+    snapshot.add_argument("--input", required=True)
+    snapshot.set_defaults(func=cmd_snapshot)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

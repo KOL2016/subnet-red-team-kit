@@ -1,0 +1,169 @@
+"""Population builders and adversarial miner behaviours."""
+
+from __future__ import annotations
+
+import math
+import random
+
+from .config import SubnetConfig
+from .models import Miner, Validator
+
+
+ROLE_LABELS = {
+    "honest": "honest",
+    "lazy": "lazy miner",
+    "plagiarist": "plagiarist",
+    "sybil": "sybil",
+    "colluder": "colluder",
+    "spammer": "spammer",
+    "weight_copier": "weight copier",
+}
+
+DETECTABILITY = {
+    "lazy": 0.55,
+    "plagiarist": 0.85,
+    "sybil": 0.70,
+    "colluder": 0.75,
+    "spammer": 0.60,
+}
+
+# How much of honest quality an attacker retains before detection.
+QUALITY_MULTIPLIER = {
+    "lazy": 0.45,
+    "plagiarist": 0.98,
+    "sybil": 0.60,
+    "colluder": 1.00,
+    "spammer": 0.35,
+}
+
+
+def _clip(value: float, low: float = 0.0, high: float = 1.0) -> float:
+    return max(low, min(high, value))
+
+
+def power_law_stakes(count: int, alpha: float, rng: random.Random) -> list[float]:
+    """Return a normalized heavy-tailed stake distribution.
+
+    This is not a model of on-chain stake; it is a controllable way to create
+    realistic concentration so consensus tests do not assume equal stake.
+    """
+    if count <= 0:
+        return []
+    raw = [max(rng.random(), 1e-12) ** (-1.0 / alpha) for _ in range(count)]
+    total = sum(raw)
+    return [x / total for x in raw]
+
+
+def _honest_quality(config: SubnetConfig, rng: random.Random) -> float:
+    return _clip(rng.gauss(config.quality_mean, config.quality_std))
+
+
+def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
+    miners: list[Miner] = []
+    uid = 0
+    honest_stakes = power_law_stakes(config.honest_miner_count, config.stake_alpha, rng)
+
+    for i in range(config.honest_miner_count):
+        miners.append(
+            Miner(
+                uid=uid,
+                role="honest",
+                quality=_honest_quality(config, rng),
+                stake=honest_stakes[i],
+            )
+        )
+        uid += 1
+
+    for attack in config.attacks:
+        attack_stakes = power_law_stakes(attack.count, config.stake_alpha, rng)
+        for i in range(attack.count):
+            base_quality = _honest_quality(config, rng)
+            quality = _clip(base_quality * QUALITY_MULTIPLIER[attack.type])
+            # Sybils split stake across many identities; colluders look normal.
+            stake = attack_stakes[i]
+            if attack.type == "sybil":
+                stake *= 0.08
+            elif attack.type == "colluder":
+                stake *= 1.50
+            miners.append(
+                Miner(
+                    uid=uid,
+                    role=attack.type,
+                    quality=quality,
+                    stake=stake,
+                    strength=attack.strength,
+                    group=(i % 3) if attack.type == "colluder" else None,
+                )
+            )
+            uid += 1
+
+    # Re-normalize miner stake to 1 for interpretable metrics.
+    total = sum(m.stake for m in miners)
+    if total > 0:
+        for miner in miners:
+            miner.stake /= total
+    return miners
+
+
+def build_validators(config: SubnetConfig, rng: random.Random) -> list[Validator]:
+    validators: list[Validator] = []
+    uid = 0
+    stakes = power_law_stakes(config.num_validators, config.stake_alpha, rng)
+
+    for i in range(config.honest_validator_count):
+        validators.append(Validator(uid=uid, role="honest", stake=stakes[uid]))
+        uid += 1
+
+    for i in range(config.colluder_validator_count):
+        validators.append(
+            Validator(
+                uid=uid,
+                role="colluder",
+                stake=stakes[uid],
+                group=i % 3,
+            )
+        )
+        uid += 1
+
+    honest_indices = [v.uid for v in validators if v.role == "honest"]
+    for _ in range(config.weight_copier_count):
+        source = rng.choice(honest_indices) if honest_indices else 0
+        validators.append(
+            Validator(
+                uid=uid,
+                role="weight_copier",
+                stake=stakes[uid],
+                copied_from=source,
+            )
+        )
+        uid += 1
+
+    total = sum(v.stake for v in validators)
+    if total > 0:
+        for validator in validators:
+            validator.stake /= total
+    return validators
+
+
+def attacker_uids(miners: list[Miner]) -> list[int]:
+    return [m.uid for m in miners if m.is_attacker]
+
+
+def population_stats(miners: list[Miner], validators: list[Validator]) -> dict[str, object]:
+    counts: dict[str, int] = {}
+    for miner in miners:
+        counts[miner.role] = counts.get(miner.role, 0) + 1
+    for validator in validators:
+        counts[validator.role] = counts.get(validator.role, 0) + 1
+
+    stakes = [m.stake for m in miners]
+    mean_stake = sum(stakes) / len(stakes) if stakes else 0.0
+    variance = sum((s - mean_stake) ** 2 for s in stakes) / len(stakes) if stakes else 0.0
+    return {
+        "counts": counts,
+        "miner_count": len(miners),
+        "validator_count": len(validators),
+        "miner_stake_mean": round(mean_stake, 6),
+        "miner_stake_std": round(math.sqrt(variance), 6),
+        "attacker_uids": attacker_uids(miners),
+    }

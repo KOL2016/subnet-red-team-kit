@@ -1,0 +1,15 @@
+{
+  "netuid": 0,
+  "block": 5123456,
+  "source": "synthetic example for Subnet Red Team Kit; replace with a real read-only snapshot",
+  "neurons": [
+    {"uid": 0, "stake": 184000.0, "incentive": 0.091, "rank": 0.88, "trust": 0.91},
+    {"uid": 1, "stake": 96000.0, "incentive": 0.074, "rank": 0.82, "trust": 0.87},
+    {"uid": 2, "stake": 53000.0, "incentive": 0.061, "rank": 0.77, "trust": 0.83},
+    {"uid": 3, "stake": 31000.0, "incentive": 0.052, "rank": 0.71, "trust": 0.80},
+    {"uid": 4, "stake": 12000.0, "incentive": 0.038, "rank": 0.66, "trust": 0.74},
+    {"uid": 5, "stake": 4100.0, "incentive": 0.024, "rank": 0.58, "trust": 0.69},
+    {"uid": 6, "stake": 900.0, "incentive": 0.011, "rank": 0.44, "trust": 0.61},
+    {"uid": 7, "stake": 120.0, "incentive": 0.004, "rank": 0.31, "trust": 0.52}
+  ]
+}

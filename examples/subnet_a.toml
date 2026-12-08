@@ -1,0 +1,33 @@
+# Subnet Red Team Kit — example configuration
+name = "demo-subnet-a"
+seed = 42
+rounds = 200
+num_miners = 64
+num_validators = 16
+tempo = 360
+immunity_rounds = 10
+colluder_validator_fraction = 0.15
+weight_copier_fraction = 0.15
+stake_alpha = 1.6
+quality_mean = 0.65
+quality_std = 0.12
+validator_noise = 0.05
+detector_sensitivity = 0.70
+registration_cost = 0.002
+consensus = "weighted_median"
+collusion_boost = 0.25
+
+[[attacks]]
+type = "lazy"
+count = 8
+strength = 0.60
+
+[[attacks]]
+type = "plagiarist"
+count = 6
+strength = 0.80
+
+[[attacks]]
+type = "sybil"
+count = 12
+strength = 0.70

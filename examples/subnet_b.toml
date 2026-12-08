@@ -1,0 +1,43 @@
+# Stress configuration: every miner attack plus validator collusion and copying.
+name = "demo-subnet-b-stress"
+seed = 7
+rounds = 120
+num_miners = 96
+num_validators = 24
+tempo = 360
+immunity_rounds = 6
+colluder_validator_fraction = 0.20
+weight_copier_fraction = 0.15
+stake_alpha = 1.4
+quality_mean = 0.62
+quality_std = 0.14
+validator_noise = 0.07
+detector_sensitivity = 0.55
+registration_cost = 0.002
+consensus = "weighted_median"
+collusion_boost = 0.30
+
+[[attacks]]
+type = "lazy"
+count = 10
+strength = 0.65
+
+[[attacks]]
+type = "plagiarist"
+count = 8
+strength = 0.85
+
+[[attacks]]
+type = "sybil"
+count = 20
+strength = 0.75
+
+[[attacks]]
+type = "colluder"
+count = 10
+strength = 0.80
+
+[[attacks]]
+type = "spammer"
+count = 8
+strength = 0.70
