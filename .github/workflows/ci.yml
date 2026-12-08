@@ -27,3 +27,24 @@ jobs:
           test -f reports/ci/report.html
       - name: Snapshot summary
         run: python -m redteam snapshot --input examples/snapshot_sample.json > /dev/null
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run composite action
+        uses: ./
+        with:
+          config: examples/subnet_a.toml
+          out: reports/action-smoke
+          max-attacker-share: "0.25"
+          max-capture-ratio: "1.20"
+          min-detection-rate: "0.35"
+          max-attack-roi: "4.00"
+      - name: Assert outputs
+        run: |
+          test -f reports/action-smoke/result.json
+          test -f reports/action-smoke/report.html
