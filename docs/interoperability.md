@@ -49,7 +49,9 @@ outside the seed.
 ```
 
 The composite action installs the package, runs the simulation, and calls the
-gate. Pin a commit SHA if the policy must be frozen.
+gate. Pin a commit SHA if the policy must be frozen. This repository's CI
+smoke-tests the action against `examples/subnet_a.toml` in the `action-smoke`
+job.
 
 ## Snapshot contract
 

@@ -66,6 +66,8 @@ The model is a transparent approximation, not a bit-exact replica of mainnet con
 ## Evidence
 
 - 25 unit and integration tests pass locally and in GitHub Actions.
+- The composite GitHub Action is exercised in CI (`action-smoke`) against the
+  demo config; it reproduces the documented demo metrics and gate result.
 - A real, read-only subnet 8 snapshot (Bittensor mainnet, block 9,678,454; 128 nonzero-stake miners, 16 validators) was calibrated and run for 200 rounds with 26 attacker miners. Attackers held 20.31% of miner UIDs and captured 8.67% of rewards (capture ratio 0.427), but attack ROI was 1.068 — still above break-even.
 - A strict gate on that run passes the share and capture checks but fails detection (39.87% vs 60%) and ROI (1.068 vs 1.00). The mismatch is the product: a design can look robust on reward share and still pay attackers to show up.
 - The demo config (seed 42, 200 rounds, 64 miners, 16 validators, 26 attackers) produces: attacker reward share 0.2046, capture ratio 0.5036, Gini 0.2997, detection rate 0.3915, false-positive rate 0.0078, attack ROI 3.3261.
