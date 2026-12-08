@@ -4,7 +4,7 @@
 **Track:** Track 2 — Developer Tools & Infrastructure
 **Team:** 1 person
 **Project name:** Subnet Red Team Kit
-**Repository:** replace with your GitHub repository URL before submission
+**Repository:** https://github.com/KOL2016/subnet-red-team-kit
 **Demo:** local CLI + self-contained HTML report (video link added at final submission)
 
 ---
@@ -205,7 +205,7 @@ This is new work created during the 2026 Bittensor Global Hackathon. It does not
 
 ## 12. Links
 
-- Repository: replace with your GitHub repository URL
+- Repository: https://github.com/KOL2016/subnet-red-team-kit
 - Demo video: added at final submission
 - Architecture: `docs/architecture.md`
 - Threat model: `docs/threat-model.md`
