@@ -2,7 +2,11 @@
 
 **Adversarial testing and a CI gate for Bittensor-style subnet incentive mechanisms.**
 
-Repository: https://github.com/KOL2016/subnet-red-team-kit
+Repository: https://github.com/KOL2016/subnet-red-team-kit  
+Demo site: https://kol2016.github.io/subnet-red-team-kit/  
+Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+
+![Subnet Red Team Kit logo](assets/logo.png)
 
 Most subnet teams discover that their incentive design is gameable after launch: a lazy miner still earns, a plagiarist copies the best model, a Sybil farm captures emissions, or colluding validators push a favorite UID. By then, the damage is on-chain and expensive to reverse.
 
@@ -93,7 +97,7 @@ attack_roi                 3.5631   95% CI [3.3986, 3.7346]
 
 ![Subnet Red Team Kit demo report](docs/demo-report.png)
 
-The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 22% of rewards. The `capture_ratio` of 0.54 says they are under-rewarded relative to their UID share. `attack_roi` of 3.56 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
+The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 20% of rewards. The `capture_ratio` of 0.50 says they are under-rewarded relative to their UID share. `attack_roi` of 3.33 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
 
 ---
 

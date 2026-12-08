@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnet Red Team Kit — adversarial testing for subnet incentives</title>
+<meta name="description" content="A local, deterministic red-team simulator and CI gate for Bittensor-style subnet incentive mechanisms. No wallet, no testnet TAO, no WSL2.">
+<style>
+  :root{
+    --navy:#0b132b; --navy2:#111c36; --ink:#111827; --muted:#5d6878;
+    --cream:#f7f4ef; --paper:#fffdf9; --line:#e6dfd4;
+    --red:#e8453c; --orange:#ff6b35; --teal:#4e8c8a; --blue:#5b7fc4;
+    --max:1120px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+  header{position:sticky;top:0;z-index:20;background:rgba(247,244,239,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:68px;gap:16px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-.01em}
+  .brand img{width:32px;height:32px;border-radius:50%}
+  .nav-links{display:flex;gap:20px;align-items:center;font-size:14px;color:var(--muted)}
+  .nav-links a{text-decoration:none}
+  .nav-links a:hover{color:var(--ink)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:999px;text-decoration:none;font-weight:700;font-size:14px;border:1px solid transparent;transition:transform .15s ease,box-shadow .15s ease}
+  .btn:hover{transform:translateY(-1px)}
+  .btn-red{background:var(--red);color:#fff;box-shadow:0 8px 20px rgba(232,69,60,.22)}
+  .btn-ghost{background:transparent;border-color:#cfc6b8;color:var(--ink)}
+  .hero{padding:72px 0 38px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--red)}
+  .kicker:before{content:"";width:22px;height:2px;background:var(--red)}
+  h1{font-size:clamp(38px,5.2vw,64px);line-height:1.02;letter-spacing:-.035em;margin:16px 0 18px;max-width:900px}
+  .lead{font-size:clamp(17px,2vw,20px);color:var(--muted);max-width:760px;margin:0 0 26px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px}
+  .chip{font-size:12px;font-weight:700;padding:7px 11px;border-radius:999px;background:#fff;border:1px solid var(--line);color:#3f4a59}
+  .chip.red{color:var(--red);border-color:#f0c7c2;background:#fff7f5}
+  .actions{display:flex;flex-wrap:wrap;gap:12px}
+  .video-card{margin:8px 0 56px;background:#0b132b;border-radius:18px;padding:10px;box-shadow:0 24px 60px rgba(11,19,43,.18)}
+  video{display:block;width:100%;height:auto;border-radius:10px;background:#050810}
+  .video-note{display:flex;justify-content:space-between;gap:12px;color:#aab4c5;font-size:12px;padding:10px 6px 2px}
+  section{padding:26px 0}
+  h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;letter-spacing:-.025em;margin:0 0 12px}
+  .sub{color:var(--muted);max-width:720px;margin:0 0 24px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}
+  .card h3{margin:0 0 8px;font-size:17px}
+  .card p{margin:0;color:var(--muted);font-size:14.5px}
+  .num{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:999px;background:var(--red);color:#fff;font-weight:800;font-size:13px;margin-bottom:12px}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0 8px}
+  .metric{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .metric .label{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .metric .value{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.03em;margin:5px 0 2px}
+  .metric .hint{font-size:12px;color:var(--muted)}
+  .metric.red .value{color:var(--red)}
+  .metric.orange .value{color:var(--orange)}
+  .metric.teal .value{color:var(--teal)}
+  .quick{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+  pre{margin:0;background:#0b132b;color:#dbe4f2;border-radius:14px;padding:20px;overflow:auto;font:13.5px/1.65 "SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace}
+  .c{color:#8fa0b8}.g{color:#8fd6a4}.r{color:#ff8f86}.y{color:#e9c27a}
+  .attacks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .attack{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .bar{width:5px;align-self:stretch;border-radius:4px;background:var(--red);flex:0 0 auto}
+  .attack b{display:block;font-family:"SFMono-Regular",Consolas,monospace;font-size:14px;margin-bottom:3px}
+  .attack span{font-size:13.5px;color:var(--muted)}
+  .preview{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:10px;margin-top:8px}
+  .preview img{display:block;width:100%;height:auto;border-radius:8px}
+  .note{border-left:3px solid var(--red);background:#fff8f6;padding:14px 16px;border-radius:0 10px 10px 0;color:#4a3a38;font-size:14px;margin:20px 0 0}
+  footer{margin-top:38px;padding:30px 0 46px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+  .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .foot a{text-decoration:none;font-weight:700;color:var(--ink)}
+  @media (max-width:860px){
+    .grid3,.metrics,.quick,.attacks{grid-template-columns:1fr}
+    .nav-links{display:flex}
+    .nav-links a:not(.btn){display:none}
+    .hero{padding-top:48px}
+    .video-note{flex-direction:column;gap:4px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><img src="logo.png" alt="">Subnet Red Team Kit</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#demo">Demo</a>
+      <a href="#how">How it works</a>
+      <a href="#attacks">Attacks</a>
+      <a href="#quickstart">Quickstart</a>
+      <a class="btn btn-red" href="https://github.com/KOL2016/subnet-red-team-kit">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="kicker">Track 2 · Developer Tools &amp; Infrastructure</div>
+    <h1>Find the reward leak before mainnet does.</h1>
+    <p class="lead">Subnet Red Team Kit is a local, deterministic red-team simulator for Bittensor-style subnet incentives. Model lazy miners, plagiarists, Sybils, colluders, spammers, and weight-copying validators — then turn the result into a CI gate.</p>
+    <div class="chips">
+      <span class="chip red">2026 Bittensor Global Hackathon</span>
+      <span class="chip">Python 3.11+</span>
+      <span class="chip">Zero runtime dependencies</span>
+      <span class="chip">No wallet</span>
+      <span class="chip">No testnet TAO</span>
+      <span class="chip">No WSL2</span>
+    </div>
+    <div class="actions">
+      <a class="btn btn-red" href="https://github.com/KOL2016/subnet-red-team-kit">View the repository</a>
+      <a class="btn btn-ghost" href="#demo">Watch the 33s demo</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="video-card" id="demo">
+      <video controls preload="metadata" poster="poster.png" width="1280" height="720">
+        <source src="demo.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+      </video>
+      <div class="video-note"><span>33s walkthrough: CLI run → metrics → report → attack library</span><span>1280×720 · no audio</span></div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>A test loop for incentive design.</h2>
+      <p class="sub">Most subnet teams test their code. Few test the economics. This tool makes the economics repeatable: one config, one seed, one report, one pass/fail line.</p>
+      <div class="grid3">
+        <div class="card"><div class="num">1</div><h3>Describe the subnet</h3><p>Population size, stake concentration, tempo, immunity, detector sensitivity, registration cost, and attacker mix in TOML or JSON.</p></div>
+        <div class="card"><div class="num">2</div><h3>Run the adversarial loop</h3><p>Honest and attacker miners are scored each round; validators aggregate with a stake-weighted median; rewards and ROI are accounted.</p></div>
+        <div class="card"><div class="num">3</div><h3>Gate the result</h3><p>Read <code>result.json</code> in CI and fail the build when attacker share, capture ratio, detection rate, or attack ROI crosses a threshold.</p></div>
+      </div>
+      <div class="metrics">
+        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">20.46%</div><div class="hint">mean across 200 rounds</div></div>
+        <div class="metric teal"><div class="label">Honest reward share</div><div class="value">79.54%</div><div class="hint">complement of attacker share</div></div>
+        <div class="metric"><div class="label">Capture ratio</div><div class="value">0.504×</div><div class="hint">reward share / UID share</div></div>
+        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">3.326×</div><div class="hint">net reward / registration cost</div></div>
+      </div>
+      <div class="note">Demo config: 64 miners, 16 validators, 26 attackers. The attack is still profitable after modeled registration cost, even though attackers capture less reward per UID than honest miners. That tension is exactly what the tool is meant to surface.</div>
+    </div>
+  </section>
+
+  <section id="attacks">
+    <div class="wrap">
+      <h2>Six miner archetypes. One validator attack.</h2>
+      <p class="sub">Small, composable roles — not a claim to enumerate every exploit. The point is to make common economic failure modes measurable and comparable across designs.</p>
+      <div class="attacks">
+        <div class="attack"><div class="bar" style="background:#e89b6a"></div><div><b>lazy</b><span>Low-effort output that still earns because scoring rewards availability rather than quality.</span></div></div>
+        <div class="attack"><div class="bar" style="background:#4e8c8a"></div><div><b>plagiarist</b><span>Copies the best miner's output and scores near the top without doing the work.</span></div></div>
+        <div class="attack"><div class="bar" style="background:#ff6b35"></div><div><b>sybil</b><span>Splits one operator's stake across many UIDs to capture per-UID emissions.</span></div></div>
+        <div class="attack"><div class="bar" style="background:#c45b5b"></div><div><b>colluder</b><span>A miner–validator ring boosts its own members and penalizes outsiders.</span></div></div>
+        <div class="attack"><div class="bar" style="background:#8a7bb8"></div><div><b>spammer</b><span>Floods the candidate pool with volume and wins by persistence rather than quality.</span></div></div>
+        <div class="attack"><div class="bar" style="background:#5b7fc4"></div><div><b>weight_copier</b><span>A validator copies another validator's weights instead of evaluating miners.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="wrap">
+      <h2>One command. No chain.</h2>
+      <p class="sub">Requires Python 3.11 or newer. The core has no third-party runtime dependencies. On Windows, use <code>python</code> instead of <code>python3</code>.</p>
+      <div class="quick">
+        <pre><span class="c"># 1. inspect the attack library</span>
+python3 -m redteam list-attacks
+
+<span class="c"># 2. run the demo config</span>
+python3 -m redteam run \
+  --config examples/subnet_a.toml \
+  --out reports/demo
+
+<span class="c"># 3. open the self-contained report</span>
+xdg-open reports/demo/report.html
+
+<span class="c"># 4. gate it in CI</span>
+python3 scripts/check_gate.py \
+  reports/demo/result.json \
+  --max-attacker-share 0.25 \
+  --max-attack-roi 4.00</pre>
+        <div class="card">
+          <h3>What is in the box</h3>
+          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, a CI gate, 19 tests, and two example configs.</p>
+          <p style="margin-bottom:10px"><b>Runtime:</b> Python standard library only.</p>
+          <p style="margin-bottom:10px"><b>Model boundary:</b> a transparent approximation of Yuma-style consensus, not a bit-exact replica of mainnet.</p>
+          <p><b>Data path:</b> optional read-only metagraph snapshot summary; no wallet and no chain writes.</p>
+        </div>
+      </div>
+      <div class="preview">
+        <img src="demo-report.png" alt="Subnet Red Team Kit HTML report showing reward share, capture ratio, Gini, detection rate, and attack surface chart.">
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap foot">
+      <div>Subnet Red Team Kit · 2026 Bittensor Global Hackathon · Track 2</div>
+      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a></div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>

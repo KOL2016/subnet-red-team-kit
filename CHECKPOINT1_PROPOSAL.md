@@ -5,7 +5,8 @@
 **Team:** 1 person
 **Project name:** Subnet Red Team Kit
 **Repository:** https://github.com/KOL2016/subnet-red-team-kit
-**Demo:** local CLI + self-contained HTML report (video link added at final submission)
+**Demo site:** https://kol2016.github.io/subnet-red-team-kit/
+**Demo video:** https://kol2016.github.io/subnet-red-team-kit/demo.mp4
 
 ---
 
