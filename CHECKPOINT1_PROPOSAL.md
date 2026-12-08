@@ -124,7 +124,7 @@ The repository is not a mockup. At Checkpoint #1 it contains:
 Verified locally:
 
 ```text
-Ran 19 tests in 0.775s
+Ran 19 tests
 OK
 ```
 
