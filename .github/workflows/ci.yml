@@ -22,9 +22,18 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: CLI smoke run
         run: |
-          python -m redteam run --config examples/subnet_a.toml --out reports/ci --rounds 20 --quiet
+          python -m redteam run --config examples/subnet_a.toml --out reports/ci --rounds 200 --quiet --gate-preset permissive
           test -f reports/ci/result.json
           test -f reports/ci/report.html
+      - name: Gate preset smoke
+        run: |
+          python scripts/check_gate.py --list-presets
+          python scripts/check_gate.py reports/ci/result.json --preset permissive
+      - name: Interaction matrix smoke
+        run: |
+          python scripts/run_interactions.py --config examples/subnet_a.toml --out reports/interactions --rounds 30
+          test -f reports/interactions/interactions.json
+          test -f reports/interactions/interactions.md
       - name: Snapshot summary
         run: python -m redteam snapshot --input examples/snapshot_sample.json > /dev/null
 
@@ -40,11 +49,9 @@ jobs:
         with:
           config: examples/subnet_a.toml
           out: reports/action-smoke
-          max-attacker-share: "0.25"
-          max-capture-ratio: "1.20"
-          min-detection-rate: "0.35"
-          max-attack-roi: "4.00"
+          preset: permissive
       - name: Assert outputs
         run: |
           test -f reports/action-smoke/result.json
           test -f reports/action-smoke/report.html
+          grep -q '"gate"' reports/action-smoke/result.json

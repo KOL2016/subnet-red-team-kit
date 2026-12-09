@@ -77,6 +77,11 @@ def run_simulation(
         result_rounds.append(metrics)
         last_gross = gross_rewards
 
+    # Attach the final-round reward to each miner so reports can name the UIDs
+    # that leak the most value, not just the aggregate role totals.
+    for miner in miners:
+        miner.final_reward = last_gross[miner.uid] if miner.uid < len(last_gross) else 0.0
+
     summary = summarize_rounds(result_rounds, seed=config.seed)
     summary["config_name"] = config.name
     summary["miner_count"] = len(miners)

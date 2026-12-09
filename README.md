@@ -13,7 +13,9 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> Status: v0.2 for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot, and a public subnet 8 case study is included. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+> Status: v0.2 for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot, and a public subnet 8 case study is included. This checkpoint adds three CI gate presets, a 12-attacker interaction lab, a composite GitHub Action, and a report with a gate verdict and top leaking UIDs. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+
+Checkpoint #2 notes: [`docs/checkpoint2.md`](docs/checkpoint2.md).
 
 ---
 
@@ -42,8 +44,11 @@ cd subnet-red-team-kit
 # 1. Inspect supported attacks
 python3 -m redteam list-attacks
 
-# 2. Run the included demo config and write JSON + HTML
-python3 -m redteam run --config examples/subnet_a.toml --out reports/demo
+# 2. Run the included demo config and attach a permissive gate verdict
+python3 -m redteam run \
+  --config examples/subnet_a.toml \
+  --out reports/demo \
+  --gate-preset permissive
 
 # 3. Open the report
 open reports/demo/report.html        # macOS
@@ -63,6 +68,10 @@ Run the tests:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+The suite currently has 39 tests: config validation, consensus, determinism,
+bounded metrics, gate presets and boundaries, interaction matrix, report
+self-containment and content, CLI output, snapshot parsing, and calibration.
 
 ### Real snapshot path (optional)
 
@@ -103,10 +112,12 @@ result and sensitivity checks.
 
 `redteam run` writes two files:
 
-- `result.json` — full configuration, round-by-round metrics, per-attack breakdown, miner and validator populations.
+- `result.json` — full configuration, round-by-round metrics, per-attack breakdown, miner and validator populations, and (when `--gate-preset` is used) a gate verdict.
 - `report.html` — a self-contained HTML report with inline CSS and SVG. No CDN, no JavaScript, no external assets. It opens offline.
 
-The console also prints a summary with 95% bootstrap confidence intervals.
+The report includes a gate verdict, a "what stands out" panel, the top attacker
+UIDs by reward, the per-role breakdown, and the policy preset table. The console
+also prints a summary with 95% bootstrap confidence intervals.
 
 Example output from the demo config:
 
@@ -130,7 +141,7 @@ sybil          uids= 12 reward_share=9.07% detected=41.67%
 
 ## Report preview
 
-![Subnet Red Team Kit demo report](docs/demo-report.png)
+![Subnet Red Team Kit demo report](docs/report-preview.png)
 
 The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 20% of rewards. The `capture_ratio` of 0.50 says they are under-rewarded relative to their UID share. `attack_roi` of 3.33 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
 
@@ -148,6 +159,34 @@ The important reading: in this configuration, attackers hold about 41% of miner 
 | `weight_copier` | Validator | Copies an honest validator's weights instead of evaluating | `weight_copier_fraction` |
 
 Attack types are intentionally small and composable. The goal is not to enumerate every possible exploit; it is to make the common economic failure modes measurable.
+
+---
+
+## Combined-attack interaction lab
+
+Single-role runs answer "what does this attacker cost?" They do not answer
+whether two attackers reinforce each other. The interaction lab holds the
+attacker budget fixed at 12 UIDs, runs each role alone and then 6 + 6 together,
+and compares reward share per attacker.
+
+```bash
+python3 scripts/run_interactions.py \
+  --config examples/subnet_a.toml \
+  --out reports/interactions
+```
+
+It writes `interactions.json` and `interactions.md`. The default matrix on the
+demo config finds:
+
+| Pair | Expected per attacker | Combined per attacker | Delta | Verdict |
+|---|---:|---:|---:|---|
+| Sybil + colluder | 0.0079 | 0.0082 | +0.0314 pp | super-additive (weak) |
+| Plagiarist + spammer | 0.0064 | 0.0063 | -0.0103 pp | additive (weak) |
+
+The Sybil + colluder pair extracts slightly more per attacker than the weighted
+sum of the single-role runs; the plagiarist + spammer pair is close to additive.
+Both effects are under 10% relative, so treat them as directional signals, not
+large structural effects. See [`docs/interactions.md`](docs/interactions.md).
 
 ---
 
@@ -218,38 +257,49 @@ The code is deliberately readable. If a judge or a subnet team disagrees with an
 
 ## CI gate
 
-The intended production use is a threshold check, not a dashboard. A team can add a step like:
+The intended production use is a threshold check, not a dashboard. A team can
+add a step like:
 
 ```bash
 python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --quiet
-python3 scripts/check_gate.py reports/ci/result.json \
-  --max-attacker-share 0.15 \
-  --max-capture-ratio 1.20 \
-  --min-detection-rate 0.50 \
-  --max-attack-roi 1.00
+python3 scripts/check_gate.py reports/ci/result.json --preset balanced
 ```
 
-`scripts/check_gate.py` is intentionally small: it reads `result.json`, compares the mean metrics to thresholds, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade.
+`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a
+named policy, and exits non-zero on failure. That makes incentive regressions
+visible in a pull request instead of after a chain upgrade.
 
-The demo config is intentionally leaky: 20% attacker reward share, 3.3x attack ROI. The strict gate above fails on it, which is the point. For a permissive smoke check that the pipeline runs end to end:
+Three presets ship in `redteam/gate.py`:
+
+| Preset | Max attacker share | Max capture ratio | Min detection rate | Max attack ROI |
+|---|---:|---:|---:|---:|
+| `permissive` | 0.25 | 1.20 | 0.35 | 4.00 |
+| `balanced` | 0.18 | 1.00 | 0.45 | 2.00 |
+| `strict` | 0.10 | 0.80 | 0.60 | 1.00 |
+
+Pick thresholds that match the subnet's risk tolerance. A strict gate on a
+small subnet may be unrealistic; a permissive gate on a high-emission subnet
+may hide a real leak. Individual flags override a preset:
 
 ```bash
-python3 scripts/check_gate.py reports/demo/result.json \
-  --max-attacker-share 0.25 \
-  --max-capture-ratio 1.20 \
-  --min-detection-rate 0.35 \
-  --max-attack-roi 4.00
+python3 scripts/check_gate.py reports/ci/result.json \
+  --preset strict \
+  --max-attack-roi 1.20
 ```
 
-Three practical presets:
+Use `--list-presets` to print the table, and `--json` for a machine-readable
+verdict. The gate can also be attached to the report in one command:
 
-| Preset | Attacker share | Capture ratio | Detection rate | Attack ROI |
-|---|---:|---:|---:|---:|
-| Permissive | 0.25 | 1.20 | 0.35 | 4.00 |
-| Balanced | 0.18 | 1.00 | 0.45 | 2.00 |
-| Strict | 0.10 | 0.80 | 0.60 | 1.00 |
+```bash
+python3 -m redteam run \
+  --config ci/subnet.toml \
+  --out reports/ci \
+  --gate-preset balanced \
+  --fail-on-gate
+```
 
-Pick thresholds that match the subnet's risk tolerance. A strict gate on a small subnet may be unrealistic; a permissive gate on a high-emission subnet may hide a real leak.
+The `--fail-on-gate` flag returns exit code 1 after writing both artifacts, so
+a CI job can use one command and still keep the HTML report.
 
 To adopt the gate in another repository, use the composite action:
 
@@ -257,13 +307,18 @@ To adopt the gate in another repository, use the composite action:
 - uses: KOL2016/subnet-red-team-kit@master
   with:
     config: ci/subnet.toml
-    max-attacker-share: "0.15"
-    max-capture-ratio: "1.20"
-    min-detection-rate: "0.50"
-    max-attack-roi: "1.00"
+    preset: balanced
+    # Optional per-repo overrides:
+    # max-attacker-share: "0.15"
+    # max-capture-ratio: "1.00"
+    # min-detection-rate: "0.50"
+    # max-attack-roi: "1.00"
 ```
 
-The action runs the simulation and the gate in one step. Pin a commit SHA instead of `master` if you want a frozen policy.
+The action runs the simulation, attaches the gate verdict to `result.json`, and
+fails the job when a check is outside the policy. Pin a commit SHA instead of
+`master` if you want a frozen policy. See [`docs/ci-gate.md`](docs/ci-gate.md)
+for the adoption checklist, exit codes, and a worked GitHub Actions example.
 
 ---
 
@@ -352,6 +407,8 @@ subnet-red-team-kit/
 │   ├── scoring.py       # validator scoring, detection, reward accounting
 │   ├── simulator.py     # end-to-end simulation loop
 │   ├── metrics.py       # bootstrap confidence intervals
+│   ├── gate.py          # named policy presets and gate evaluation
+│   ├── interactions.py  # combined-attack matrix and verdicts
 │   ├── report.py        # JSON + self-contained HTML renderer
 │   ├── snapshot.py      # metagraph normalization, summary, calibration
 │   ├── cli.py           # argparse CLI
@@ -368,11 +425,15 @@ subnet-red-team-kit/
 │   ├── architecture.md
 │   ├── threat-model.md
 │   ├── interoperability.md
+│   ├── ci-gate.md
+│   ├── interactions.md
+│   ├── checkpoint2.md
 │   ├── case-study-subnet8.md
 │   ├── case-subnet8-metrics.png
 │   └── 7-day-plan.md
 ├── scripts/
 │   ├── check_gate.py
+│   ├── run_interactions.py
 │   └── export_metagraph.py
 ├── .github/workflows/ci.yml
 ├── action.yml

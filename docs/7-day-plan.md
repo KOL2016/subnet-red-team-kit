@@ -18,7 +18,7 @@ Status: **done in the workspace**.
 - [x] Reward accounting and attack ROI.
 - [x] JSON + self-contained HTML report.
 - [x] CLI: `init`, `run`, `report`, `list-attacks`, `snapshot`, `calibrate`.
-- [x] 25 unit and integration tests, including calibration.
+- [x] 25 unit and integration tests, including calibration. (The suite grew to 39 by Day 5.)
 - [x] CI workflow for Python 3.11/3.12.
 - [x] README, architecture, threat model.
 - [x] `CHECKPOINT1_PROPOSAL.md` draft.
@@ -53,33 +53,42 @@ Exit criterion: a config can be generated from a snapshot without hand-editing e
 
 ## Day 4 — 2026-12-11: attack interactions and sensitivity
 
-- [ ] Add combined-attack tests: Sybil + collusion, plagiarist + spammer.
-- [ ] Add a sensitivity panel: attacker share vs. registration cost, attacker share vs. detector sensitivity.
-- [ ] Add a "top leaking UIDs" table to the HTML report.
-- [ ] Document which interactions are additive and which are super-additive.
+Status: **interactions shipped; sensitivity deferred** (first item in the risk
+buffer, cut to protect the prototype).
 
-Exit criterion: the report shows at least one sensitivity curve and one combined-attack result.
+- [x] Add combined-attack tests: Sybil + collusion, plagiarist + spammer.
+- [ ] Add a sensitivity panel: attacker share vs. registration cost, attacker share vs. detector sensitivity.
+- [x] Add a "top leaking UIDs" table to the HTML report.
+- [x] Document which interactions are additive and which are super-additive.
+
+Exit criterion was a sensitivity curve plus a combined-attack result. The
+combined result and the documentation are in place; the sensitivity curve is
+deferred to v0.3 and is not claimed in the submission.
 
 ---
 
 ## Day 5 — 2026-12-12: CI gate hardening
 
-- [ ] Add `--preset permissive|balanced|strict` to `scripts/check_gate.py` or ship preset TOML files.
-- [ ] Add tests for each preset boundary.
-- [ ] Add a GitHub Actions job that runs the gate on a fixture result.
-- [ ] Document how a subnet team would adopt the gate in its own repo.
+Status: **done in the workspace**.
 
-Exit criterion: a pull request that worsens the metrics fails CI with a readable message.
+- [x] Add `--preset permissive|balanced|strict` to `scripts/check_gate.py` or ship preset TOML files.
+- [x] Add tests for each preset boundary.
+- [x] Add a GitHub Actions job that runs the gate on a fixture result.
+- [x] Document how a subnet team would adopt the gate in its own repo.
+
+Exit criterion: a pull request that worsens the metrics fails CI with a readable message. **Implemented locally; the first remote run is still pending.**
 
 ---
 
 ## Day 6 — 2026-12-13: demo and docs
 
+Status: **layout checks done; demo script and video still open.**
+
 - [ ] Write a 3-minute demo script: problem → one command → report → parameter change → gate.
 - [ ] Record the demo video.
 - [ ] Add a `docs/demo.md` with the exact commands and expected output.
 - [ ] Proofread README and proposal for claims that are not supported by the code.
-- [ ] Check the report on a narrow screen (mobile width) and a wide screen.
+- [x] Check the report on a narrow screen (mobile width) and a wide screen.
 
 Exit criterion: a reviewer can reproduce the demo without asking a question.
 

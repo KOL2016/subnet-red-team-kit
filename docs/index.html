@@ -89,6 +89,7 @@
       <a href="#how">How it works</a>
       <a href="#case">Case study</a>
       <a href="#attacks">Attacks</a>
+      <a href="#interactions">Interactions</a>
       <a href="#users">Users</a>
       <a href="#roadmap">Roadmap</a>
       <a href="#quickstart">Quickstart</a>
@@ -106,6 +107,8 @@
       <span class="chip red">2026 Bittensor Global Hackathon</span>
       <span class="chip">Python 3.11+</span>
       <span class="chip">Zero core dependencies</span>
+      <span class="chip">CI gate presets</span>
+      <span class="chip">12-attacker interaction lab</span>
       <span class="chip">No wallet</span>
       <span class="chip">No testnet TAO</span>
       <span class="chip">No WSL2</span>
@@ -133,7 +136,7 @@
       <div class="grid3">
         <div class="card"><div class="num">1</div><h3>Describe the subnet</h3><p>Population size, stake concentration, tempo, immunity, detector sensitivity, registration cost, and attacker mix in TOML or JSON.</p></div>
         <div class="card"><div class="num">2</div><h3>Run the adversarial loop</h3><p>Honest and attacker miners are scored each round; validators aggregate with a stake-weighted median; rewards and ROI are accounted.</p></div>
-        <div class="card"><div class="num">3</div><h3>Gate the result</h3><p>Read <code>result.json</code> in CI and fail the build when attacker share, capture ratio, detection rate, or attack ROI crosses a threshold.</p></div>
+        <div class="card"><div class="num">3</div><h3>Gate the result</h3><p>Read <code>result.json</code> in CI and fail the build when attacker share, capture ratio, detection rate, or attack ROI crosses a named preset: <code>permissive</code>, <code>balanced</code>, or <code>strict</code>.</p></div>
       </div>
       <div class="metrics">
         <div class="metric red"><div class="label">Attacker reward share</div><div class="value">20.46%</div><div class="hint">mean across 200 rounds</div></div>
@@ -159,7 +162,7 @@
         <img src="case-subnet8-metrics.png" alt="Bar charts comparing attacker reward share, attack ROI, and detection rate across three real subnet 8 scenarios and one synthetic control.">
       </div>
       <div class="note"><b>The useful result is the mismatch.</b> Attackers capture less reward per UID than honest miners, yet the modeled attack still returns 1.068× after registration cost. A strict gate passes share and capture checks but fails detection and ROI. That is the review conversation this tool is built to start.</div>
-      <p class="sub" style="margin-top:18px"><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/case-study-subnet8.md">Read the full case study, method, sensitivity checks, and reproduction commands →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">Snapshot schema, Python API, and GitHub Action guide →</a></p>
+      <p class="sub" style="margin-top:18px"><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/case-study-subnet8.md">Read the full case study, method, sensitivity checks, and reproduction commands →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/ci-gate.md">CI gate presets, exit codes, and adoption checklist →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interactions.md">Combined-attack matrix and interaction verdicts →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">Snapshot schema, Python API, and GitHub Action guide →</a></p>
     </div>
   </section>
 
@@ -175,6 +178,19 @@
         <div class="attack"><div class="bar" style="background:#8a7bb8"></div><div><b>spammer</b><span>Floods the candidate pool with volume and wins by persistence rather than quality.</span></div></div>
         <div class="attack"><div class="bar" style="background:#5b7fc4"></div><div><b>weight_copier</b><span>A validator copies another validator's weights instead of evaluating miners.</span></div></div>
       </div>
+    </div>
+  </section>
+
+  <section id="interactions">
+    <div class="wrap">
+      <h2>Do two attacks compound?</h2>
+      <p class="sub">A single-role run says what one attacker costs. The interaction lab holds the attacker budget fixed at 12 UIDs, runs each role alone and then 6 + 6, and compares reward share per attacker. That makes “the whole is worse than the parts” a measurable claim.</p>
+      <div class="grid3">
+        <div class="card"><h3>Fixed budget</h3><p>Every scenario uses 12 attacker UIDs. Combined scenarios split 6 + 6, so a higher combined share is not just a larger attacker population.</p></div>
+        <div class="card"><h3>Sybil + colluder</h3><p><b>+0.0314 pp</b> per attacker versus the weighted additive expectation. Labelled super-additive (weak): directional, not a large structural effect.</p></div>
+        <div class="card"><h3>Plagiarist + spammer</h3><p><b>-0.0103 pp</b> per attacker. Labelled additive (weak): the roles compose without a large synergy or interference.</p></div>
+      </div>
+      <div class="note">Demo config, seed 42, 200 rounds. These are model results, not chain measurements. The lab reports direction and relative size, not a guarantee of mainnet behavior.</div>
     </div>
   </section>
 
@@ -196,7 +212,7 @@
       <h2>From one command to a team workflow.</h2>
       <p class="sub">The MVP is deliberately narrow. Each step below adds a capability a subnet team already pays for elsewhere: calibration, comparison, and audit evidence.</p>
       <div class="grid3">
-        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate (landed)</h3><p>Read-only metagraph export, snapshot normalization, config calibration, and a real subnet 8 case study. Next: policy packs and a documented metrics-to-design mapping.</p></div>
+        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate and gate (landed)</h3><p>Read-only metagraph export, snapshot normalization, config calibration, a real subnet 8 case study, policy presets, a combined-attack lab, and a CI action. Next: policy packs and a documented metrics-to-design mapping.</p></div>
         <div class="card"><div class="num">2</div><h3>v0.3 · Compare</h3><p>Hosted run history and side-by-side design comparison, plus a GitHub App check that comments the delta on every pull request.</p></div>
         <div class="card"><div class="num">3</div><h3>v0.4 · Audit</h3><p>Team permissions, signed audit exports, and a public benchmark index of incentive designs. The report becomes evidence, not just a chart.</p></div>
       </div>
@@ -211,21 +227,26 @@
         <pre><span class="c"># 1. inspect the attack library</span>
 python3 -m redteam list-attacks
 
-<span class="c"># 2. run the demo config</span>
+<span class="c"># 2. run the demo and attach a permissive gate verdict</span>
 python3 -m redteam run \
   --config examples/subnet_a.toml \
-  --out reports/demo
+  --out reports/demo \
+  --gate-preset permissive
 
 <span class="c"># 3. open the self-contained report</span>
 xdg-open reports/demo/report.html
 
-<span class="c"># 4. gate it in CI</span>
+<span class="c"># 4. gate it with a named policy</span>
 python3 scripts/check_gate.py \
   reports/demo/result.json \
-  --max-attacker-share 0.25 \
-  --max-attack-roi 4.00
+  --preset permissive
 
-<span class="c"># 5. optional: calibrate on a real metagraph</span>
+<span class="c"># 5. run the combined-attack lab</span>
+python3 scripts/run_interactions.py \
+  --config examples/subnet_a.toml \
+  --out reports/interactions
+
+<span class="c"># 6. optional: calibrate on a real metagraph</span>
 python3 scripts/export_metagraph.py \
   --netuid 8 --out examples/snapshot_subnet8.json
 python3 -m redteam calibrate \
@@ -233,14 +254,14 @@ python3 -m redteam calibrate \
   --out examples/subnet8_calibrated.json</pre>
         <div class="card">
           <h3>What is in the box</h3>
-          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, a CI gate, 25 tests, and a real subnet 8 case study.</p>
+          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, three gate presets, a 12-attacker interaction lab, 39 tests, and a real subnet 8 case study.</p>
           <p style="margin-bottom:10px"><b>Runtime:</b> Python standard library only. The optional exporter is the only component that imports the Bittensor SDK.</p>
           <p style="margin-bottom:10px"><b>Model boundary:</b> a transparent approximation of Yuma-style consensus, not a bit-exact replica of mainnet.</p>
           <p><b>Data path:</b> read-only metagraph export → normalized snapshot → calibrated config → report. No wallet and no chain writes.</p>
         </div>
       </div>
       <div class="preview">
-        <img src="report-preview.png" alt="Subnet Red Team Kit HTML report showing reward share, capture ratio, Gini, detection rate, and attack surface chart.">
+        <img src="report-preview.png" alt="Subnet Red Team Kit HTML report showing a CI gate verdict, attacker reward share, capture ratio, Gini, detection rate, and top leaking UIDs.">
       </div>
     </div>
   </section>
@@ -248,7 +269,7 @@ python3 -m redteam calibrate \
   <footer>
     <div class="wrap foot">
       <div>Subnet Red Team Kit · 2026 Bittensor Global Hackathon · Track 2</div>
-      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md">short pitch</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">interoperability</a></div>
+      <div><a href="https://github.com/KOL2016/subnet-red-team-kit">github.com/KOL2016/subnet-red-team-kit</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md">short pitch</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/ci-gate.md">gate guide</a> · <a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/checkpoint2.md">checkpoint #2</a></div>
     </div>
   </footer>
 </main>

@@ -10,16 +10,16 @@ one snapshot, writes one config and one report, and returns an exit code.
 
 ```bash
 python3 -m redteam run --config subnet.toml --out reports/redteam
-python3 scripts/check_gate.py reports/redteam/result.json \
-  --max-attacker-share 0.15 \
-  --max-capture-ratio 1.20 \
-  --min-detection-rate 0.50 \
-  --max-attack-roi 1.00
+python3 scripts/check_gate.py reports/redteam/result.json --preset balanced
+
+# One command: attach the verdict and fail the job.
+python3 -m redteam run --config subnet.toml --out reports/redteam \
+  --gate-preset balanced --fail-on-gate
 ```
 
 The first command writes `result.json` and a self-contained `report.html`. The
 second returns exit code 0 on pass and 1 on failure. That is the whole CI
-contract.
+contract. `--preset` can be combined with any of the four threshold flags.
 
 ### 2. Python API
 
@@ -42,10 +42,12 @@ outside the seed.
 - uses: KOL2016/subnet-red-team-kit@master
   with:
     config: ci/subnet.toml
-    max-attacker-share: "0.15"
-    max-capture-ratio: "1.20"
-    min-detection-rate: "0.50"
-    max-attack-roi: "1.00"
+    preset: balanced
+    # Optional overrides:
+    # max-attacker-share: "0.15"
+    # max-capture-ratio: "1.00"
+    # min-detection-rate: "0.50"
+    # max-attack-roi: "2.00"
 ```
 
 The composite action installs the package, runs the simulation, and calls the
@@ -136,7 +138,10 @@ operator's identity.
 - `summary`: mean and 95% bootstrap interval for each metric;
 - `rounds`: per-round metrics;
 - `per_attack`: final-round share and detection by role;
-- `miners`, `validators`: the generated population.
+- `miners`, `validators`: the generated population, including each miner's
+  `final_reward`;
+- `gate` (optional): preset name, pass/fail, failed count, thresholds, and one
+  check per metric when `--gate-preset` is used.
 
 The schema is plain JSON with no custom encoder. Downstream tools can read it
 with any JSON parser. `report.html` embeds the same data and has no external

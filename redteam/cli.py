@@ -9,6 +9,12 @@ from pathlib import Path
 
 from .attacks import ROLE_LABELS
 from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, load_config
+from .gate import (
+    GATE_PRESETS,
+    evaluate_result,
+    format_human,
+    thresholds_from_preset,
+)
 from .report import write_html, write_json
 from .simulator import run_simulation
 from .snapshot import (
@@ -76,13 +82,27 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = write_json(result.to_dict(), out_dir / "result.json")
-    html_path = write_html(result.to_dict(), out_dir / "report.html")
+    result_dict = result.to_dict()
+    gate = None
+    if args.gate_preset:
+        gate = evaluate_result(
+            result_dict,
+            thresholds_from_preset(args.gate_preset),
+            preset=args.gate_preset,
+        )
+        result_dict["gate"] = gate
+    json_path = write_json(result_dict, out_dir / "result.json")
+    html_path = write_html(result_dict, out_dir / "report.html")
 
     if not args.quiet:
         _print_summary(result)
+        if gate is not None:
+            print(format_human(gate))
+            print("")
         print(f"JSON: {json_path}")
         print(f"HTML: {html_path}")
+    if gate is not None and not gate["passed"] and args.fail_on_gate:
+        return 1
     return 0
 
 
@@ -96,8 +116,20 @@ def cmd_report(args: argparse.Namespace) -> int:
     except json.JSONDecodeError as exc:
         print(f"invalid JSON: {exc}", file=sys.stderr)
         return 2
+    gate = None
+    if args.gate_preset:
+        gate = evaluate_result(
+            data,
+            thresholds_from_preset(args.gate_preset),
+            preset=args.gate_preset,
+        )
+        data["gate"] = gate
     out = write_html(data, args.out)
     print(f"wrote HTML report to {out}")
+    if gate is not None:
+        print(format_human(gate))
+        if not gate["passed"] and args.fail_on_gate:
+            return 1
     return 0
 
 
@@ -180,12 +212,34 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", default="reports/latest", help="output directory")
     run.add_argument("--rounds", type=int, default=None, help="override config rounds")
     run.add_argument("--seed", type=int, default=None, help="override config seed")
+    run.add_argument(
+        "--gate-preset",
+        choices=sorted(GATE_PRESETS),
+        default=None,
+        help="attach a gate verdict to result.json and report.html",
+    )
+    run.add_argument(
+        "--fail-on-gate",
+        action="store_true",
+        help="return exit code 1 when the attached gate fails",
+    )
     run.add_argument("--quiet", action="store_true")
     run.set_defaults(func=cmd_run)
 
     report = sub.add_parser("report", help="render an HTML report from result.json")
     report.add_argument("--input", required=True)
     report.add_argument("--out", required=True)
+    report.add_argument(
+        "--gate-preset",
+        choices=sorted(GATE_PRESETS),
+        default=None,
+        help="attach a gate verdict to the rendered report",
+    )
+    report.add_argument(
+        "--fail-on-gate",
+        action="store_true",
+        help="return exit code 1 when the attached gate fails",
+    )
     report.set_defaults(func=cmd_report)
 
     list_attacks = sub.add_parser("list-attacks", help="list supported attack types")

@@ -106,8 +106,9 @@ The code is intentionally small. The easiest extensions are:
 1. **New attack type**: add a role to `MINER_ATTACK_TYPES`, a quality multiplier, a detectability value, and any special scoring behavior.
 2. **New consensus rule**: add a mode to `CONSENSUS_MODES` and a branch in `yuma_consensus` or a sibling function.
 3. **More calibration heuristics**: map observed incentive statistics to attack strength, not only population and stake.
-4. **CI gate**: wrap `scripts/check_gate.py` with organization-specific thresholds.
-5. **Report sections**: add SVG panels in `report.py`; keep all assets inline.
+4. **New gate preset**: add a `GateThresholds` entry to `GATE_PRESETS`; the CLI, action, and report pick it up without further wiring.
+5. **New interaction pair**: add the single-role and combined scenarios to `SCENARIOS` and the pair to `PAIRS`; keep the attacker count constant so the comparison stays valid.
+6. **Report sections**: add SVG panels in `report.py`; keep all assets inline.
 
 ## Performance
 
@@ -117,11 +118,19 @@ No parallelism is needed. That is a feature: a reviewer can read the whole pipel
 
 ## Testing strategy
 
-- Unit tests for config validation, weighted median, Gini, snapshot parsing, calibration, and real stake-vector handling.
+- Unit tests for config validation, weighted median, Gini, snapshot parsing,
+  calibration, and real stake-vector handling.
 - Determinism test: same seed, identical `to_dict()`.
 - Bounded-metric test: all rates stay in [0, 1].
-- Report test: HTML is self-contained and contains no `http://` or `https://` references.
+- Report test: HTML is self-contained, contains no `http://` or `https://`
+  references, and includes the gate verdict and top leaking UIDs.
 - CLI integration test: `redteam run` writes both outputs.
-- Gate test: pass and fail exit codes.
+- Gate tests: pass and fail exit codes, exact-threshold boundaries, one-step
+  over-threshold cases, preset overrides, JSON output, and `--list-presets`.
+- Interaction tests: all seven scenarios present, combined scenarios keep the
+  attacker count at 12, verdicts stay in the legal set, Markdown contains the
+  tables and method, and the matrix is deterministic.
+- Action and CI smoke tests: the preset list, the gate, the interaction matrix,
+  and the composite action with `preset: permissive`.
 
 The CI workflow runs the suite on Python 3.11 and 3.12, then performs a short CLI smoke run.

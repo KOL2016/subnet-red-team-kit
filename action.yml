@@ -13,22 +13,26 @@ inputs:
     description: Directory for result.json and report.html.
     required: false
     default: reports/redteam
+  preset:
+    description: Gate policy preset (permissive, balanced, strict).
+    required: false
+    default: balanced
   max-attacker-share:
-    description: Maximum mean attacker reward share.
+    description: Optional override for the preset's maximum mean attacker reward share.
     required: false
-    default: "0.18"
+    default: ""
   max-capture-ratio:
-    description: Maximum mean capture ratio.
+    description: Optional override for the preset's maximum mean capture ratio.
     required: false
-    default: "1.20"
+    default: ""
   min-detection-rate:
-    description: Minimum mean detection rate.
+    description: Optional override for the preset's minimum mean detection rate.
     required: false
-    default: "0.45"
+    default: ""
   max-attack-roi:
-    description: Maximum mean attack ROI.
+    description: Optional override for the preset's maximum mean attack ROI.
     required: false
-    default: "2.00"
+    default: ""
 
 runs:
   using: composite
@@ -39,14 +43,28 @@ runs:
     - name: Run simulation
       shell: bash
       working-directory: ${{ github.workspace }}
-      run: redteam run --config "${{ inputs.config }}" --out "${{ inputs.out }}" --quiet
+      env:
+        CONFIG: ${{ inputs.config }}
+        OUT: ${{ inputs.out }}
+        PRESET: ${{ inputs.preset }}
+      run: |
+        PRESET="${PRESET:-balanced}"
+        redteam run --config "$CONFIG" --out "$OUT" --quiet --gate-preset "$PRESET"
     - name: Check incentive gate
       shell: bash
       working-directory: ${{ github.workspace }}
+      env:
+        OUT: ${{ inputs.out }}
+        PRESET: ${{ inputs.preset }}
+        MAX_ATTACKER_SHARE: ${{ inputs.max-attacker-share }}
+        MAX_CAPTURE_RATIO: ${{ inputs.max-capture-ratio }}
+        MIN_DETECTION_RATE: ${{ inputs.min-detection-rate }}
+        MAX_ATTACK_ROI: ${{ inputs.max-attack-roi }}
       run: |
-        python "${{ github.action_path }}/scripts/check_gate.py" \
-          "${{ inputs.out }}/result.json" \
-          --max-attacker-share "${{ inputs.max-attacker-share }}" \
-          --max-capture-ratio "${{ inputs.max-capture-ratio }}" \
-          --min-detection-rate "${{ inputs.min-detection-rate }}" \
-          --max-attack-roi "${{ inputs.max-attack-roi }}"
+        PRESET="${PRESET:-balanced}"
+        args=(--preset "$PRESET")
+        if [ -n "$MAX_ATTACKER_SHARE" ]; then args+=(--max-attacker-share "$MAX_ATTACKER_SHARE"); fi
+        if [ -n "$MAX_CAPTURE_RATIO" ]; then args+=(--max-capture-ratio "$MAX_CAPTURE_RATIO"); fi
+        if [ -n "$MIN_DETECTION_RATE" ]; then args+=(--min-detection-rate "$MIN_DETECTION_RATE"); fi
+        if [ -n "$MAX_ATTACK_ROI" ]; then args+=(--max-attack-roi "$MAX_ATTACK_ROI"); fi
+        python "${{ github.action_path }}/scripts/check_gate.py" "$OUT/result.json" "${args[@]}"

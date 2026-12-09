@@ -15,6 +15,7 @@ class Miner:
     strength: float = 0.0
     group: int | None = None
     detected: bool = False
+    final_reward: float = 0.0
 
     @property
     def is_attacker(self) -> bool:
@@ -28,6 +29,7 @@ class Miner:
             "stake": round(self.stake, 6),
             "group": self.group,
             "detected": self.detected,
+            "final_reward": round(self.final_reward, 6),
         }
 
 
