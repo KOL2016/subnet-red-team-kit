@@ -76,7 +76,7 @@ Status: **done in the workspace**.
 - [x] Add a GitHub Actions job that runs the gate on a fixture result.
 - [x] Document how a subnet team would adopt the gate in its own repo.
 
-Exit criterion: a pull request that worsens the metrics fails CI with a readable message. **Implemented locally; the first remote run is still pending.**
+Exit criterion: a pull request that worsens the metrics fails CI with a readable message. **Passed on GitHub Actions (run 48228824904), including the action-smoke job.**
 
 ---
 

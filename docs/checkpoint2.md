@@ -75,9 +75,12 @@ The workflow at `.github/workflows/ci.yml` contains:
   asserts that `result.json` contains a `gate` block.
 - The existing Python 3.11/3.12 matrix and self-contained-report check.
 
-The workflow has been parsed locally and the equivalent shell steps have been
-run locally. It has not yet been executed on GitHub's runners in this session;
-treat the first remote run as the remaining CI verification.
+The workflow ran on GitHub Actions after the push
+([run 48228824904](https://github.com/KOL2016/subnet-red-team-kit/actions/runs/48228824904)):
+the Python 3.11/3.12 test matrix, the gate preset smoke, the interaction
+matrix smoke, and `action-smoke` all passed. The only annotation was the
+upstream Node.js 20 deprecation warning for `actions/checkout@v4` and
+`actions/setup-python@v5`; it does not affect the result.
 
 ## Report contents
 
