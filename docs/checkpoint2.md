@@ -76,7 +76,7 @@ The workflow at `.github/workflows/ci.yml` contains:
 - The existing Python 3.11/3.12 matrix and self-contained-report check.
 
 The workflow ran on GitHub Actions after the push
-([run 48228824904](https://github.com/KOL2016/subnet-red-team-kit/actions/runs/48228824904)):
+([run 48228921740](https://github.com/KOL2016/subnet-red-team-kit/actions/runs/48228921740)):
 the Python 3.11/3.12 test matrix, the gate preset smoke, the interaction
 matrix smoke, and `action-smoke` all passed. The only annotation was the
 upstream Node.js 20 deprecation warning for `actions/checkout@v4` and

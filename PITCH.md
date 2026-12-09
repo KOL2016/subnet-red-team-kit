@@ -70,7 +70,7 @@ The model is a transparent approximation, not a bit-exact replica of mainnet con
 ## Evidence
 
 - 39 unit and integration tests pass locally and in the Python 3.11/3.12 CI
-  matrix (GitHub Actions run 48228824904).
+  matrix (GitHub Actions run 48228921740).
 - The composite GitHub Action is exercised in CI (`action-smoke`) against the
   demo config with `preset: permissive`; it reproduces the documented demo
   metrics and gate result.
