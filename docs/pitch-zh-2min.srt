@@ -1,0 +1,167 @@
+1
+00:00:00,440 --> 00:00:03,300
+Every subnet pays for behavior.
+
+2
+00:00:03,680 --> 00:00:06,700
+The question is: does it pay for
+the behavior you want?
+
+3
+00:00:06,920 --> 00:00:10,180
+So I built a tool that answers that
+before you deploy.
+
+4
+00:00:11,200 --> 00:00:14,300
+A subnet is an incentive system,
+not just software.
+
+5
+00:00:15,080 --> 00:00:19,740
+Emissions, scoring, registration cost,
+immunity, and stake all interact.
+
+6
+00:00:20,240 --> 00:00:24,600
+A design can pass code review
+and still reward plagiarists,
+
+7
+00:00:24,600 --> 00:00:29,100
+Sybils, colluders, or validators
+who copy weights.
+
+8
+00:00:30,040 --> 00:00:33,940
+Most teams only find out on testnet—
+slow and expensive.
+
+9
+00:00:34,280 --> 00:00:36,460
+We need an offline tool.
+
+10
+00:00:36,960 --> 00:00:40,860
+Ask first: what if 20% of miners
+are Sybils? What happens then?
+
+11
+00:00:41,960 --> 00:00:46,620
+Subnet Red Team Kit is a local,
+deterministic simulator.
+
+12
+00:00:46,800 --> 00:00:50,180
+You describe your subnet in TOML,
+
+13
+00:00:50,480 --> 00:00:53,560
+choose attacker types, run one command.
+
+14
+00:00:53,560 --> 00:00:58,400
+You get a console summary,
+round-by-round JSON,
+
+15
+00:00:58,400 --> 00:01:02,280
+and a self-contained HTML report.
+
+16
+00:01:02,280 --> 00:01:07,420
+No wallet, no testnet TAO, no WSL,
+no chain connection.
+
+17
+00:01:07,840 --> 00:01:12,700
+The core is zero-dependency Python.
+Judges can run it on a clean machine.
+
+18
+00:01:12,760 --> 00:01:16,480
+Here's the demo run. The report shows
+
+19
+00:01:16,480 --> 00:01:23,520
+attacker reward share, capture ratio,
+detection rate, false positives, Gini, and ROI.
+
+20
+00:01:23,520 --> 00:01:30,180
+The same result feeds the CI gate.
+Three presets: permissive, balanced, strict.
+
+21
+00:01:30,880 --> 00:01:35,380
+The demo passes permissive and fails strict—
+by design.
+
+22
+00:01:35,600 --> 00:01:42,060
+The CLI, GitHub Action, and report share
+one gate, so the policy cannot drift.
+
+23
+00:01:42,280 --> 00:01:45,860
+The combination lab tests whether
+roles amplify each other.
+
+24
+00:01:46,840 --> 00:01:53,940
+In the demo, Sybil plus colluder is
+super-additive: each adds 0.03 pp.
+
+25
+00:01:54,280 --> 00:01:59,800
+Plagiarist plus spammer is additive.
+
+26
+00:01:59,800 --> 00:02:04,620
+The repo has 39 tests, green on
+Python 3.11 and 3.12.
+
+27
+00:02:05,480 --> 00:02:12,180
+First users: pre-launch subnet teams,
+then validators and auditors, then accelerators.
+
+28
+00:02:12,520 --> 00:02:15,300
+The CLI and reports stay MIT-licensed.
+
+29
+00:02:15,320 --> 00:02:20,380
+A team workspace will add hosted runs,
+policy packs, and commit-to-commit comparison.
+
+30
+00:02:20,600 --> 00:02:25,380
+v0.2 is live. v0.3 adds run history
+and side-by-side comparison.
+
+31
+00:02:25,480 --> 00:02:28,840
+The model is an approximation,
+not a chain replay. Limits are documented.
+
+32
+00:02:28,840 --> 00:02:30,420
+But it makes one thing cheap:
+
+33
+00:02:30,560 --> 00:02:36,400
+before you spend on testnet, test whether
+your incentives pay the wrong people.
+
+34
+00:02:36,400 --> 00:02:37,600
+I'm Li Kangle.
+
+35
+00:02:37,600 --> 00:02:39,980
+This is Subnet Red Team Kit.
+
+36
+00:02:40,080 --> 00:02:41,500
+Link below.
