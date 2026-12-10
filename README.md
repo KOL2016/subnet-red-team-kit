@@ -10,6 +10,15 @@
 - Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
 - 2:30 pitch script: [PITCH-2MIN.md](PITCH-2MIN.md)
 - 2:30 pitch video: https://kol2016.github.io/subnet-red-team-kit/pitch-2min.mp4
+- 2:42 Chinese pitch, self-recorded with English subtitles: https://kol2016.github.io/subnet-red-team-kit/pitch-zh-2min.mp4
+
+Judge quickstart — no wallet, no testnet TAO:
+
+```bash
+python3 -m redteam run --config examples/subnet_a.toml --out reports/judge --gate-preset permissive
+python3 -m unittest discover -s tests -v
+python3 -c "import webbrowser; webbrowser.open('reports/judge/report.html')"
+```
 
 ![Subnet Red Team Kit logo](assets/logo.png)
 
@@ -435,6 +444,8 @@ subnet-red-team-kit/
 │   ├── case-study-subnet8.md
 │   ├── case-subnet8-metrics.png
 │   ├── pitch-2min.mp4
+│   ├── pitch-zh-2min.mp4
+│   ├── pitch-zh-2min.srt
 │   └── 7-day-plan.md
 ├── scripts/
 │   ├── check_gate.py
