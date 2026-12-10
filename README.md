@@ -2,10 +2,12 @@
 
 **Adversarial testing and a CI gate for Bittensor-style subnet incentive mechanisms.**
 
-Repository: https://github.com/KOL2016/subnet-red-team-kit  
-Demo site: https://kol2016.github.io/subnet-red-team-kit/  
-Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4  
-Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
+- Repository: https://github.com/KOL2016/subnet-red-team-kit
+- Release: https://github.com/KOL2016/subnet-red-team-kit/releases/tag/v0.2.0
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Demo site: https://kol2016.github.io/subnet-red-team-kit/
+- Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
 
 ![Subnet Red Team Kit logo](assets/logo.png)
 
@@ -438,6 +440,7 @@ subnet-red-team-kit/
 ├── .github/workflows/ci.yml
 ├── action.yml
 ├── CHECKPOINT1_PROPOSAL.md
+├── CHANGELOG.md
 ├── PITCH.md
 ├── pyproject.toml
 ├── LICENSE
