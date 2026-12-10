@@ -9,6 +9,7 @@
 - Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
 - Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
 - 2:30 pitch script: [PITCH-2MIN.md](PITCH-2MIN.md)
+- 2:30 pitch video: https://kol2016.github.io/subnet-red-team-kit/pitch-2min.mp4
 
 ![Subnet Red Team Kit logo](assets/logo.png)
 
@@ -433,6 +434,7 @@ subnet-red-team-kit/
 │   ├── checkpoint2.md
 │   ├── case-study-subnet8.md
 │   ├── case-subnet8-metrics.png
+│   ├── pitch-2min.mp4
 │   └── 7-day-plan.md
 ├── scripts/
 │   ├── check_gate.py

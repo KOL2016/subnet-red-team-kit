@@ -142,4 +142,6 @@ Solo builder. Responsible for the simulator, tests, CI, report renderer, demo vi
 - Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
 - 2:30 recording script:
   https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH-2MIN.md
+- 2:30 pitch video:
+  https://kol2016.github.io/subnet-red-team-kit/pitch-2min.mp4
 - Checkpoint #1 proposal: https://github.com/KOL2016/subnet-red-team-kit/blob/master/CHECKPOINT1_PROPOSAL.md
