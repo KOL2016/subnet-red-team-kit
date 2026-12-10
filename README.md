@@ -8,6 +8,7 @@
 - Demo site: https://kol2016.github.io/subnet-red-team-kit/
 - Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
 - Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
+- 2:30 pitch script: [PITCH-2MIN.md](PITCH-2MIN.md)
 
 ![Subnet Red Team Kit logo](assets/logo.png)
 
@@ -442,6 +443,7 @@ subnet-red-team-kit/
 ├── CHECKPOINT1_PROPOSAL.md
 ├── CHANGELOG.md
 ├── PITCH.md
+├── PITCH-2MIN.md
 ├── pyproject.toml
 ├── LICENSE
 └── README.md

@@ -70,7 +70,7 @@ The model is a transparent approximation, not a bit-exact replica of mainnet con
 ## Evidence
 
 - 39 unit and integration tests pass locally and in the Python 3.11/3.12 CI
-  matrix (GitHub Actions run 48228921740).
+  matrix (GitHub Actions run 48229052475).
 - The composite GitHub Action is exercised in CI (`action-smoke`) against the
   demo config with `preset: permissive`; it reproduces the documented demo
   metrics and gate result.
@@ -137,6 +137,9 @@ Solo builder. Responsible for the simulator, tests, CI, report renderer, demo vi
 ## Links
 
 - Repository: https://github.com/KOL2016/subnet-red-team-kit
+- Release: https://github.com/KOL2016/subnet-red-team-kit/releases/tag/v0.2.0
 - Demo site: https://kol2016.github.io/subnet-red-team-kit/
 - Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- 2:30 recording script:
+  https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH-2MIN.md
 - Checkpoint #1 proposal: https://github.com/KOL2016/subnet-red-team-kit/blob/master/CHECKPOINT1_PROPOSAL.md
