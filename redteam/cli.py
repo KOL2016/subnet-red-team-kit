@@ -164,6 +164,8 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             rounds=args.rounds,
             seed=args.seed,
             stake_assignment=args.stake_assignment,
+            include_zero_stake_miners=args.include_zero_stake_miners,
+            zero_stake_floor=args.zero_stake_floor,
         )
     except SnapshotError as exc:
         print(f"calibration error: {exc}", file=sys.stderr)
@@ -199,7 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="redteam",
         description="Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms.",
     )
-    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.2.0")
+    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.3.0")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init = sub.add_parser("init", help="write an example TOML config")
@@ -263,6 +265,20 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("shuffle", "top_attackers"),
         default="shuffle",
         help="randomize stakes across roles or give the largest stakes to attackers",
+    )
+    calibrate.add_argument(
+        "--include-zero-stake-miners",
+        action="store_true",
+        help=(
+            "also include registered non-permit neurons with zero on-chain stake, "
+            "assigning them --zero-stake-floor as a calibration weight (recorded in stake_source)"
+        ),
+    )
+    calibrate.add_argument(
+        "--zero-stake-floor",
+        type=float,
+        default=1.0,
+        help="positive calibration stake weight for zero-stake miners when --include-zero-stake-miners is set",
     )
     calibrate.set_defaults(func=cmd_calibrate)
 
