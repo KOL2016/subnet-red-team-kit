@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnet Red Team Kit — subnet-1-block-8729568</title>
+<style>
+  :root {
+    --ink: #2d3142;
+    --muted: #667085;
+    --paper: #fbfaf7;
+    --card: #ffffff;
+    --accent: #ff6b35;
+    --green: #1f7a4d;
+    --red: #b42318;
+    --line: #e6e2da;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+  main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; overflow-x: hidden; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 18px; margin-bottom: 24px; }
+  .eyebrow { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 8px 0 6px; }
+  h2 { font-size: 20px; margin: 34px 0 12px; }
+  h3 { font-size: 15px; margin: 18px 0 8px; }
+  p { color: var(--muted); margin: 6px 0; }
+  .small { font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 20px 0; }
+  .grid > * { min-width: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .card-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .card-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0; min-width: 0; }
+  .muted-panel { border-style: dashed; }
+  .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  code { background: #f1eee8; padding: 2px 5px; border-radius: 4px; }
+  .verdict { border-radius: 10px; padding: 18px 20px; margin: 18px 0; border: 1px solid var(--line); }
+  .verdict.pass { background: #edf7f1; border-color: #b7e0c8; }
+  .verdict.fail { background: #fdf0ee; border-color: #f2c1ba; }
+  .verdict-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .verdict-title { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 2px; }
+  .verdict.pass .verdict-title { color: var(--green); }
+  .verdict.fail .verdict-title { color: var(--red); }
+  .verdict-detail { color: var(--muted); margin-top: 4px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .pill.ok { background: #d9f0e2; color: var(--green); }
+  .pill.bad { background: #f8d7d2; color: var(--red); }
+  .highlights { margin: 0; padding-left: 18px; color: var(--ink); }
+  .highlights li { margin: 6px 0; }
+  .foot { margin-top: 36px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) {
+    main { padding: 22px 14px 48px; }
+    h1 { font-size: 27px; }
+    .card-value { font-size: 22px; }
+    th, td { padding: 7px 8px; }
+  }
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    .panel, .card { break-inside: avoid; }
+    .verdict { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Subnet Red Team Kit · Track 2</div>
+    <h1>subnet-1-block-8729568</h1>
+    <p>Local adversarial simulation of a Bittensor-style subnet incentive mechanism. This report is a model, not a chain-exact replica.</p>
+    <p class="small">Seed 42 · 200 rounds · 125 miners · 129 validators</p>
+  </header>
+
+  <div class="verdict fail"><div class="verdict-label">CI gate · preset balanced</div><div class="verdict-title">FAIL</div><div class="verdict-detail">1 of 4 checks are outside the policy.</div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Observed</th><th>Policy</th><th>Result</th></tr></thead><tbody><tr><td>Attacker reward share</td><td>9.10%</td><td>&lt;= 18.00%</td><td><span class="pill ok">PASS</span></td></tr><tr><td>Capture ratio</td><td>0.437x</td><td>&lt;= 1.000x</td><td><span class="pill ok">PASS</span></td></tr><tr><td>Detection rate</td><td>38.56%</td><td>&gt;= 45.00%</td><td><span class="pill bad">FAIL</span></td></tr><tr><td>Attack ROI</td><td>1.139x</td><td>&lt;= 2.000x</td><td><span class="pill ok">PASS</span></td></tr></tbody></table></div></div>
+
+  <section class="grid">
+    <div class="card"><div class="card-label">Attacker reward share</div><div class="card-value">9.10%</div><div class="note">mean across rounds</div></div>
+    <div class="card"><div class="card-label">Honest reward share</div><div class="card-value">90.90%</div><div class="note">mean across rounds</div></div>
+    <div class="card"><div class="card-label">Capture ratio</div><div class="card-value">0.437×</div><div class="note">attacker reward share / attacker UID share</div></div>
+    <div class="card"><div class="card-label">Gini</div><div class="card-value">0.2218</div><div class="note">reward inequality across miners</div></div>
+    <div class="card"><div class="card-label">Detection rate</div><div class="card-value">38.56%</div><div class="note">detected attackers / all attackers</div></div>
+    <div class="card"><div class="card-label">False positive rate</div><div class="card-value">0.62%</div><div class="note">detected honest / all honest</div></div>
+    <div class="card"><div class="card-label">Consensus deviation</div><div class="card-value">0.5458</div><div class="note">stake-weighted mean absolute deviation</div></div>
+    <div class="card"><div class="card-label">Attack ROI</div><div class="card-value">1.139×</div><div class="note">net attacker reward / registration cost</div></div>
+  </section>
+
+  <h2>What stands out</h2>
+  <div class="panel"><ul class="highlights"><li>Largest role leak: <b>sybil</b> — 2.80% of subnet rewards from 8 UIDs.</li><li>Top attacker UID: <b>108</b> (plagiarist) — 1.17% of subnet rewards, 1.28x its stake share.</li><li>Attack ROI is <b>1.139x</b>, above break-even: the modeled attack pays after registration cost.</li></ul></div>
+
+  <h2>How to read this</h2>
+  <div class="panel">
+    <p><b>Capture ratio.</b> Attacker reward share divided by attacker UID share. Below 1.0 means attackers are under-rewarded per UID; above 1.0 means they are over-rewarded.</p>
+    <p><b>Attack ROI.</b> Net attacker reward after the modeled registration cost, divided by that cost. Above 1.0 means the attack pays for itself in this model.</p>
+    <p><b>Detection rate.</b> Share of attacker UIDs the detector flags. Higher is better, but a detector that only catches lazy miners can still miss collusion.</p>
+  </div>
+
+  <h2>Attack surface</h2>
+  <div class="panel"><svg viewBox="0 0 720 280" role="img" aria-label="Attack reward share"><text x="110" y="18" font-size="14" fill="#2d3142">Final reward share by role</text><line x1="110" y1="230" x2="640" y2="230" stroke="#d9d9d9" /><rect x="110" y="38.40" width="530.00" height="23.20" fill="#ff6b35" rx="3" /><text x="102" y="55.10" text-anchor="end" font-size="12" fill="#2d3142">sybil</text><text x="646.00" y="55.10" font-size="12" fill="#2d3142">2.80%</text><rect x="110" y="78.40" width="417.77" height="23.20" fill="#f7c59f" rx="3" /><text x="102" y="95.10" text-anchor="end" font-size="12" fill="#2d3142">plagiarist</text><text x="533.77" y="95.10" font-size="12" fill="#2d3142">2.21%</text><rect x="110" y="118.40" width="347.31" height="23.20" fill="#7a9e9f" rx="3" /><text x="102" y="135.10" text-anchor="end" font-size="12" fill="#2d3142">colluder</text><text x="463.31" y="135.10" font-size="12" fill="#2d3142">1.84%</text><rect x="110" y="158.40" width="277.05" height="23.20" fill="#4a7c8c" rx="3" /><text x="102" y="175.10" text-anchor="end" font-size="12" fill="#2d3142">lazy</text><text x="393.05" y="175.10" font-size="12" fill="#2d3142">1.47%</text><rect x="110" y="198.40" width="164.27" height="23.20" fill="#2d3142" rx="3" /><text x="102" y="215.10" text-anchor="end" font-size="12" fill="#2d3142">spammer</text><text x="280.27" y="215.10" font-size="12" fill="#2d3142">0.87%</text></svg></div>
+
+  <h2>Reward share over time</h2>
+  <div class="panel"><svg viewBox="0 0 720 220" role="img" aria-label="Attacker reward share over rounds"><text x="50" y="18" font-size="14" fill="#2d3142">Attacker reward share over rounds</text><line x1="50" y1="180" x2="700" y2="180" stroke="#d9d9d9" /><polyline fill="none" stroke="#ff6b35" stroke-width="2.5" points="50.00,33.61 53.27,32.64 56.53,33.91 59.80,34.67 63.07,30.00 66.33,31.70 69.60,30.03 72.86,30.84 76.13,33.34 79.40,33.84 82.66,73.15 85.93,99.47 89.20,105.10 92.46,97.57 95.73,65.46 98.99,78.68 102.26,90.27 105.53,100.34 108.79,85.65 112.06,82.24 115.33,81.99 118.59,95.65 121.86,87.55 125.13,78.51 128.39,107.67 131.66,65.44 134.92,88.77 138.19,105.14 141.46,91.84 144.72,84.60 147.99,67.65 151.26,115.18 154.52,95.54 157.79,84.01 161.06,79.96 164.32,101.02 167.59,88.79 170.85,93.91 174.12,86.42 177.39,115.45 180.65,87.72 183.92,67.08 187.19,97.28 190.45,80.79 193.72,102.91 196.98,50.52 200.25,90.49 203.52,123.91 206.78,112.05 210.05,76.61 213.32,61.62 216.58,111.67 219.85,122.38 223.12,93.30 226.38,96.70 229.65,90.35 232.91,88.93 236.18,73.84 239.45,122.32 242.71,83.59 245.98,86.78 249.25,109.96 252.51,124.28 255.78,93.81 259.05,108.91 262.31,57.34 265.58,82.15 268.84,104.28 272.11,79.31 275.38,79.35 278.64,60.13 281.91,78.25 285.18,106.01 288.44,62.72 291.71,101.81 294.97,76.47 298.24,82.57 301.51,97.78 304.77,95.60 308.04,114.16 311.31,99.97 314.57,77.13 317.84,95.17 321.11,102.61 324.37,91.47 327.64,71.22 330.90,92.40 334.17,97.61 337.44,103.04 340.70,124.76 343.97,84.00 347.24,86.83 350.50,106.67 353.77,100.01 357.04,66.45 360.30,95.56 363.57,91.18 366.83,88.96 370.10,89.48 373.37,85.75 376.63,87.82 379.90,103.75 383.17,122.46 386.43,75.04 389.70,56.88 392.96,113.46 396.23,86.89 399.50,82.91 402.76,74.62 406.03,126.77 409.30,89.95 412.56,74.38 415.83,80.06 419.10,87.28 422.36,90.49 425.63,76.42 428.89,87.79 432.16,118.89 435.43,86.45 438.69,82.63 441.96,77.37 445.23,104.82 448.49,93.57 451.76,98.85 455.03,82.46 458.29,97.26 461.56,95.91 464.82,115.68 468.09,78.34 471.36,96.08 474.62,75.27 477.89,87.42 481.16,72.88 484.42,82.89 487.69,69.84 490.95,102.40 494.22,97.78 497.49,69.54 500.75,98.17 504.02,91.73 507.29,104.11 510.55,83.07 513.82,80.56 517.09,85.72 520.35,84.42 523.62,86.61 526.88,99.57 530.15,79.75 533.42,88.52 536.68,89.45 539.95,109.76 543.22,107.02 546.48,69.56 549.75,97.53 553.02,108.92 556.28,78.42 559.55,79.22 562.81,92.01 566.08,96.45 569.35,92.06 572.61,86.55 575.88,99.05 579.15,82.62 582.41,69.21 585.68,103.50 588.94,115.63 592.21,85.21 595.48,67.98 598.74,88.86 602.01,82.38 605.28,85.82 608.54,83.12 611.81,71.13 615.08,87.90 618.34,95.28 621.61,76.14 624.87,100.09 628.14,99.97 631.41,96.52 634.67,72.93 637.94,78.39 641.21,97.12 644.47,103.56 647.74,111.12 651.01,89.68 654.27,65.48 657.54,101.31 660.80,97.76 664.07,111.62 667.34,86.09 670.60,115.46 673.87,100.86 677.14,85.04 680.40,98.90 683.67,109.19 686.93,79.64 690.20,65.52 693.47,91.21 696.73,90.51 700.00,86.78" /><text x="50" y="210" font-size="11" fill="#666">round 0</text><text x="700" y="210" text-anchor="end" font-size="11" fill="#666">round 199</text><text x="42" y="40" text-anchor="end" font-size="11" fill="#666">14.78%</text></svg></div>
+
+  <h2>Top leaking UIDs</h2>
+  <div class="panel"><p class="small">Top three attackers hold 36.39% of all attacker rewards. A reward/stake ratio above 1.0 means the UID earns more than its economic weight.</p><div class="table-wrap"><table><thead><tr><th>UID</th><th>Role</th><th>Stake share</th><th>Reward share</th><th>Reward / stake</th><th>Detected</th></tr></thead><tbody><tr><td>108</td><td>plagiarist</td><td>0.91%</td><td>1.17%</td><td>1.28x</td><td>no</td></tr><tr><td>120</td><td>colluder</td><td>0.91%</td><td>1.13%</td><td>1.24x</td><td>no</td></tr><tr><td>107</td><td>plagiarist</td><td>0.91%</td><td>1.04%</td><td>1.15x</td><td>no</td></tr><tr><td>117</td><td>colluder</td><td>0.91%</td><td>0.70%</td><td>0.77x</td><td>no</td></tr><tr><td>114</td><td>sybil</td><td>0.91%</td><td>0.68%</td><td>0.74x</td><td>no</td></tr><tr><td>109</td><td>sybil</td><td>0.91%</td><td>0.66%</td><td>0.73x</td><td>no</td></tr><tr><td>116</td><td>sybil</td><td>0.91%</td><td>0.59%</td><td>0.64x</td><td>no</td></tr><tr><td>103</td><td>lazy</td><td>0.91%</td><td>0.50%</td><td>0.55x</td><td>no</td></tr></tbody></table></div></div>
+
+  <h2>Per-attack breakdown</h2>
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Role</th><th>UIDs</th><th>Final subnet reward share</th><th>Final detection rate</th></tr></thead>
+        <tbody><tr><td>sybil</td><td>8</td><td>2.80%</td><td>37.50%</td></tr><tr><td>lazy</td><td>6</td><td>1.47%</td><td>50.00%</td></tr><tr><td>colluder</td><td>4</td><td>1.84%</td><td>50.00%</td></tr><tr><td>plagiarist</td><td>4</td><td>2.21%</td><td>50.00%</td></tr><tr><td>spammer</td><td>4</td><td>0.87%</td><td>25.00%</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Gate policy</h2>
+  <div class="panel"><div class="table-wrap"><table><thead><tr><th>Preset</th><th>Max attacker share</th><th>Max capture ratio</th><th>Min detection</th><th>Max attack ROI</th></tr></thead><tbody><tr><td><b>permissive</b></td><td>25.00%</td><td>1.20x</td><td>35.00%</td><td>4.00x</td></tr><tr><td><b>balanced</b></td><td>18.00%</td><td>1.00x</td><td>45.00%</td><td>2.00x</td></tr><tr><td><b>strict</b></td><td>10.00%</td><td>0.80x</td><td>60.00%</td><td>1.00x</td></tr></tbody></table></div><p class="small">A preset is a starting policy, not a universal safety standard. Tighten it when the subnet has a small emission budget.</p></div>
+
+  <h2>Configuration</h2>
+  <div class="panel">
+    <p><b>Stake source:</b> bittensor-sdk 11.3.17 / test | netuid=1 | block=8729568</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+        <tbody><tr><td>name</td><td>subnet-1-block-8729568</td></tr><tr><td>seed</td><td>42</td></tr><tr><td>rounds</td><td>200</td></tr><tr><td>num_miners</td><td>125</td></tr><tr><td>num_validators</td><td>129</td></tr><tr><td>tempo</td><td>99</td></tr><tr><td>immunity_rounds</td><td>10</td></tr><tr><td>colluder_validator_fraction</td><td>0.15</td></tr><tr><td>weight_copier_fraction</td><td>0.15</td></tr><tr><td>stake_alpha</td><td>1.6</td></tr><tr><td>quality_mean</td><td>0.65</td></tr><tr><td>quality_std</td><td>0.12</td></tr><tr><td>validator_noise</td><td>0.05</td></tr><tr><td>detector_sensitivity</td><td>0.7</td></tr><tr><td>registration_cost</td><td>0.002</td></tr><tr><td>stake_source</td><td>bittensor-sdk 11.3.17 / test | netuid=1 | block=8729568</td></tr><tr><td>stake_assignment</td><td>shuffle</td></tr><tr><td>consensus</td><td>weighted_median</td></tr><tr><td>collusion_boost</td><td>0.25</td></tr></tbody>
+      </table>
+    </div>
+    <h3>Attacks</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Type</th><th>Count</th><th>Strength</th></tr></thead>
+        <tbody><tr><td>lazy</td><td>6</td><td>0.6</td></tr><tr><td>plagiarist</td><td>4</td><td>0.8</td></tr><tr><td>sybil</td><td>8</td><td>0.7</td></tr><tr><td>colluder</td><td>4</td><td>0.75</td></tr><tr><td>spammer</td><td>4</td><td>0.6</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Method and limits</h2>
+  <div class="panel">
+    <p><b>Pipeline.</b> Build a population, score it through validator rows, take a stake-weighted median, clip excess weight, normalize rewards, and aggregate round metrics with bootstrap confidence intervals.</p>
+    <p><b>What is modeled.</b> UID limits, validator stake, tempo-like rounds, immunity, registration cost, alpha emissions as reward shares, and a Yuma-style consensus approximation.</p>
+    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, and live metagraph dynamics. Quality is a scalar; detection is exogenous and probabilistic.</p>
+    <p><b>Use.</b> Compare designs and catch regressions. Do not treat these numbers as a guarantee of mainnet behavior.</p>
+  </div>
+
+  <div class="foot">
+    Generated by Subnet Red Team Kit. Same seed and config produce the same result.json.
+    The HTML is self-contained: inline CSS and SVG, no CDN, no JavaScript, no external assets.
+  </div>
+</main>
+</body>
+</html>
