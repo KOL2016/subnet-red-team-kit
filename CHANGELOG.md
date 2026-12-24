@@ -4,6 +4,42 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.3.0 — 2026-12-24
+
+Live testnet readiness and root-subnet bridge fixes, verified against real
+`test` and `finney` endpoints with `bittensor 11.3.17`. Core simulator logic and
+existing snapshot schema keys are unchanged.
+
+### Fixed
+
+- `scripts/export_metagraph.py` no longer crashes with `UnitMismatchError` when
+  exporting root subnet `netuid = 0` (TAO-denominated balances on both `test` and
+  `finney`). Balances are converted via native `Balance.amount` with guarded
+  `.alpha` / `.tao` fallbacks, and snapshots record top-level `stake_unit`.
+- Exporter chain/serialization failures now exit cleanly with code `1` and a
+  single-line `error: ...` message on stderr instead of an uncaught traceback;
+  missing `bittensor` still exits `2`.
+
+### Added
+
+- Per-neuron `emission` in exporter snapshots, plus `emission_gini`,
+  `emission_nonzero_count`, and `stake_unit` in `redteam snapshot` summaries so
+  validator emission concentration remains visible when `incentive` is `0.0`
+  at inter-epoch blocks on testnet.
+- Opt-in `redteam calibrate --include-zero-stake-miners` and `--zero-stake-floor`
+  (default `1.0`, API `include_zero_stake_miners` / `zero_stake_floor` in
+  `calibrate_config`) for testnet subnets with zero-stake non-permit UIDs.
+  Provenance is recorded in `stake_source`; exported on-chain stakes are never
+  modified and the `>= 3` nonzero-stake validator floor is never relaxed.
+- Clearer diagnostic messages on calibration population errors (reports
+  nonzero-stake vs registered non-permit counts and next-step hints).
+- `docs/case-study-testnet.md`, four new read-only `test` metagraph snapshots
+  (netuid `0` root, `1`, `4`, `6`), and four self-contained HTML reports in
+  `docs/reports/` from live testnet/finney calibrations (200 rounds, seed 42).
+- 13 offline unit tests (`tests/test_live_bridge.py`) covering Balance unit
+  handling with mocked `bittensor`, root export, error exit codes, emission
+  summaries, and zero-stake calibration via API and CLI. Suite total: 52 tests.
+
 ## 0.2.0 — 2026-12-10
 
 Checkpoint #2 working prototype. The core simulation is unchanged; this release
