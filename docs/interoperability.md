@@ -101,6 +101,8 @@ supported.
 | `uids` | array of int | B only | UID identity |
 | `stake` | number or array | yes | Population split, stake vectors, concentration |
 | `incentive` | number or array | no | Summary only; not used in the simulation |
+| `emission` | number or array | no | Preserved per neuron; `emission_gini` and `emission_nonzero_count` in summary (per-block emission rate, less epoch-sensitive than `incentive`) |
+| `stake_unit` | string (`"alpha"` or `"tao"`) | no | Top-level stake unit label (`"tao"` on root `netuid = 0`); echoed in summary, defaults to `"alpha"` when absent |
 | `validator_permit` | bool or array | yes | Miner/validator split |
 | `active` | bool or array | no | Summary count |
 | `trust`, `rank`, `consensus`, `dividends` | number or array | no | Preserved in the normalized snapshot |
@@ -120,6 +122,15 @@ shapes returned by SDK objects after serialization.
 - the observed netuid, block, tempo, and source string;
 - the default attack mix: 5% lazy, 3% plagiarist, 6% Sybil, 3% colluder, 3%
   spammer, rounded to at least one UID each.
+
+By default, calibration only counts non-permit UIDs with `stake > 0` as miners
+and requires at least 2 miners and at least 3 nonzero-stake permit validators.
+For testnet subnets where registered non-permit UIDs carry zero on-chain stake,
+pass `calibrate --include-zero-stake-miners` (with optional `--zero-stake-floor`)
+to include them explicitly; provenance is written to `stake_source` and the
+3-validator floor is never relaxed. See
+[`case-study-testnet.md`](case-study-testnet.md) for live testnet evidence and
+limits (including why `attack_roi` is relative to `registration_cost`).
 
 It does not keep:
 
