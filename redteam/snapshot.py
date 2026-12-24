@@ -109,7 +109,7 @@ def _normalize_neuron(raw: dict[str, Any], index: int) -> dict[str, Any]:
         "validator_permit": validator_permit,
         "active": _as_bool(raw.get("active", False)),
     }
-    for key in ("trust", "rank", "consensus", "dividends"):
+    for key in ("trust", "rank", "consensus", "dividends", "emission"):
         if key in raw:
             neuron[key] = _number(raw[key])
     if "validator_trust" in raw:
@@ -178,25 +178,25 @@ def normalize_snapshot(raw: dict[str, Any]) -> dict[str, Any]:
         rank = _series(raw, ("rank", "ranks"), length, 0.0)
         consensus = _series(raw, ("consensus", "consensuses"), length, 0.0)
         dividends = _series(raw, ("dividends",), length, 0.0)
+        has_emission = "emission" in raw or "emissions" in raw
+        emissions = _series(raw, ("emission", "emissions"), length, 0.0)
 
         neurons = []
         for i in range(length):
-            neurons.append(
-                _normalize_neuron(
-                    {
-                        "uid": uids[i],
-                        "stake": stakes[i],
-                        "incentive": incentives[i],
-                        "validator_permit": permits[i],
-                        "active": active[i],
-                        "trust": trust[i],
-                        "rank": rank[i],
-                        "consensus": consensus[i],
-                        "dividends": dividends[i],
-                    },
-                    i,
-                )
-            )
+            item: dict[str, Any] = {
+                "uid": uids[i],
+                "stake": stakes[i],
+                "incentive": incentives[i],
+                "validator_permit": permits[i],
+                "active": active[i],
+                "trust": trust[i],
+                "rank": rank[i],
+                "consensus": consensus[i],
+                "dividends": dividends[i],
+            }
+            if has_emission:
+                item["emission"] = emissions[i]
+            neurons.append(_normalize_neuron(item, i))
         output = {
             key: value
             for key, value in raw.items()
@@ -223,6 +223,8 @@ def normalize_snapshot(raw: dict[str, Any]) -> dict[str, Any]:
                 "consensus",
                 "consensuses",
                 "dividends",
+                "emission",
+                "emissions",
             }
         }
 
@@ -271,6 +273,7 @@ def summarize_snapshot(snapshot: dict[str, Any], top_n: int = 5) -> dict[str, An
     miners, validators = snapshot_population(snapshot)
     stakes = [float(n["stake"]) for n in neurons]
     incentives = [float(n["incentive"]) for n in neurons]
+    emissions = [float(n.get("emission", 0.0) or 0.0) for n in neurons]
     miner_stakes = [float(n["stake"]) for n in miners]
     validator_stakes = [float(n["stake"]) for n in validators]
     total_stake = sum(stakes)
@@ -299,6 +302,9 @@ def summarize_snapshot(snapshot: dict[str, Any], top_n: int = 5) -> dict[str, An
         "miner_stake_gini": round(gini(miner_stakes), 6),
         "validator_stake_gini": round(gini(validator_stakes), 6),
         "incentive_gini": round(gini(incentives), 6),
+        "emission_gini": round(gini(emissions), 6),
+        "emission_nonzero_count": sum(1 for x in emissions if x > 0),
+        "stake_unit": snapshot.get("stake_unit", "alpha"),
         "top1_stake_share": round(_top_share(stakes, 1), 6),
         "top5_stake_share": round(_top_share(stakes, 5), 6),
         "top10_stake_share": round(_top_share(stakes, 10), 6),
@@ -352,13 +358,62 @@ def calibrate_config(
     rounds: int = 200,
     seed: int = 42,
     stake_assignment: str = "shuffle",
+    include_zero_stake_miners: bool = False,
+    zero_stake_floor: float = 1.0,
 ) -> dict[str, Any]:
-    """Build a runnable config from a real, nonzero-stake population."""
-    miners, validators = snapshot_population(snapshot)
+    """Build a runnable config from an observed population.
+
+    By default only nonzero-stake non-permit neurons are treated as miners,
+    preserving earlier behavior. With ``include_zero_stake_miners=True``, registered
+    non-permit neurons with zero observed stake are also included using
+    ``zero_stake_floor`` as their calibration stake weight; this is recorded in
+    ``stake_source`` and never changes the exported on-chain stake values.
+    The validator floor (>= 3 nonzero-stake permit validators for weighted-median
+    consensus) is never relaxed.
+    """
+    neurons = snapshot.get("neurons")
+    reg_non_permit = 0
+    zero_non_permit = 0
+    if isinstance(neurons, list):
+        reg_non_permit = sum(1 for n in neurons if not n.get("validator_permit"))
+        zero_non_permit = sum(
+            1 for n in neurons if not n.get("validator_permit") and float(n.get("stake", 0.0) or 0.0) <= 0
+        )
+
+    if include_zero_stake_miners:
+        if not isinstance(zero_stake_floor, (int, float)) or isinstance(zero_stake_floor, bool):
+            raise SnapshotError("zero_stake_floor must be a positive finite number")
+        floor = float(zero_stake_floor)
+        if not math.isfinite(floor) or floor <= 0:
+            raise SnapshotError("zero_stake_floor must be a positive finite number")
+        if isinstance(neurons, list):
+            miners = [n for n in neurons if not n.get("validator_permit")]
+            _, validators = snapshot_population(snapshot)
+        else:
+            miners, validators = snapshot_population(snapshot)
+        zero_included = sum(1 for n in miners if float(n["stake"]) <= 0)
+    else:
+        miners, validators = snapshot_population(snapshot)
+        zero_included = 0
+
     if len(miners) < 2:
-        raise SnapshotError("snapshot needs at least two nonzero-stake miners")
+        hint = (
+            "pass --include-zero-stake-miners to include registered non-permit neurons with zero observed stake"
+            if zero_non_permit > 0 and not include_zero_stake_miners
+            else "export a subnet with at least two registered non-permit neurons"
+        )
+        raise SnapshotError(
+            f"snapshot needs at least two nonzero-stake miners "
+            f"(got nonzero_stake_miners={len(miners)}, registered_non_permit={reg_non_permit}, "
+            f"zero_stake_non_permit={zero_non_permit}; {hint})"
+        )
     if len(validators) < 3:
-        raise SnapshotError("snapshot needs at least three nonzero-stake validators")
+        raise SnapshotError(
+            f"snapshot needs at least three nonzero-stake validators "
+            f"(got nonzero_stake_validators={len(validators)}; weighted-median consensus requires >= 3 "
+            f"validators to tolerate a single outlier, so register stake on at least 3 validator permits "
+            f"on testnet before calibrating)"
+        )
 
     netuid = snapshot.get("netuid")
     block = snapshot.get("block")
@@ -368,6 +423,10 @@ def calibrate_config(
         provenance.append(f"netuid={netuid}")
     if block is not None:
         provenance.append(f"block={block}")
+    if include_zero_stake_miners:
+        provenance.append(
+            f"include_zero_stake_miners=True (zero_stake_miners={zero_included}, zero_stake_floor={float(zero_stake_floor):g}, calibration-weight floor only; on-chain stakes unchanged)"
+        )
     source = " | ".join(provenance)
     default_name = f"subnet-{netuid}-block-{block}" if netuid is not None else "snapshot-subnet"
     tempo = snapshot.get("tempo", 360)
@@ -398,7 +457,12 @@ def calibrate_config(
         "stake_assignment": stake_assignment,
         "consensus": "weighted_median",
         "collusion_boost": 0.25,
-        "miner_stakes": [float(n["stake"]) for n in miners],
+        "miner_stakes": [
+            (float(n["stake"]) if float(n["stake"]) > 0 else float(zero_stake_floor))
+            if include_zero_stake_miners
+            else float(n["stake"])
+            for n in miners
+        ],
         "validator_stakes": [float(n["stake"]) for n in validators],
         "attacks": _allocate_attacks(len(miners), DEFAULT_ATTACK_FRACTIONS),
     }
