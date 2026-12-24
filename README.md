@@ -26,7 +26,9 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> Status: v0.2 for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot, and a public subnet 8 case study is included. This checkpoint adds three CI gate presets, a 12-attacker interaction lab, a composite GitHub Action, and a report with a gate verdict and top leaking UIDs. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+> Status: v0.3 (2026-12-24 update) for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot (verified on `bittensor 11.3.17`, including root `netuid = 0` and live `test` subnets), and public subnet 8 + testnet case studies are included. Checkpoint #2 delivered three CI gate presets, a 12-attacker interaction lab, a composite GitHub Action, and a report with a gate verdict and top leaking UIDs. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+>
+> **What is new in v0.3 (2026-12-24):** fixed a root-subnet `netuid = 0` `UnitMismatchError` crash in `scripts/export_metagraph.py`; added `emission` export plus `emission_gini` / `emission_nonzero_count` summary fields (reveals validator emission concentration when `incentive` is `0.0` at inter-epoch blocks); added opt-in `redteam calibrate --include-zero-stake-miners` for testnet subnets whose non-permit UIDs carry zero on-chain stake (clearly labeled in `stake_source`; `>= 3` staked-validator floor preserved); added a live multi-subnet testnet case study ([`docs/case-study-testnet.md`](docs/case-study-testnet.md)) with browser-openable HTML reports, and grew the offline test suite from 39 to **52 tests**.
 
 Checkpoint #2 notes: [`docs/checkpoint2.md`](docs/checkpoint2.md).
 
@@ -82,9 +84,12 @@ Run the tests:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite currently has 39 tests: config validation, consensus, determinism,
+The suite currently has 52 tests: config validation, consensus, determinism,
 bounded metrics, gate presets and boundaries, interaction matrix, report
-self-containment and content, CLI output, snapshot parsing, and calibration.
+self-containment and content, CLI output, snapshot parsing, calibration, plus
+mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes,
+`emission` summary fields, and opt-in zero-stake miner calibration (all runnable
+offline without `bittensor` installed).
 
 ### Real snapshot path (optional)
 
@@ -115,9 +120,12 @@ python3 -m redteam run \
 ```
 
 See [`docs/interoperability.md`](docs/interoperability.md) for the snapshot
-schema, Python API, and GitHub Action contract, and
-[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md) for the real subnet 8
-result and sensitivity checks.
+schema, Python API, and GitHub Action contract,
+[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md) for the 2026-12-08 mainnet
+subnet 8 result and sensitivity checks, and
+[`docs/case-study-testnet.md`](docs/case-study-testnet.md) for the 2026-12-24 live
+`test` netuid 0/1/4/6 + `finney` root 0/8-1 cases (with zero-stake miner mode and
+`emission_gini` findings).
 
 ---
 
