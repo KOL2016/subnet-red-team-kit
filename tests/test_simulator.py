@@ -4,6 +4,7 @@ import json
 import random
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from statistics import mean
 
@@ -381,6 +382,76 @@ class SimulatorTests(unittest.TestCase):
             self.assertEqual(data["summary"]["seed_count"], 3)
             self.assertEqual(data["summary"]["ci_scope"], "cross-seed")
             self.assertEqual(len(data["seed_summaries"]), 3)
+
+    def test_consensus_mode_mean_changes_simulation(self) -> None:
+        weighted = replace(self.config, consensus="weighted_median")
+        mean_mode = replace(self.config, consensus="mean")
+        weighted_result = run_simulation(weighted, rounds=30, seed=7).to_dict()
+        mean_result = run_simulation(mean_mode, rounds=30, seed=7).to_dict()
+        self.assertEqual(mean_result["config"]["consensus"], "mean")
+        self.assertNotEqual(
+            weighted_result["summary"]["attacker_reward_share"],
+            mean_result["summary"]["attacker_reward_share"],
+        )
+
+    def test_cli_seed_and_rounds_override_are_saved_in_json_and_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "subnet.toml"
+            config_path.write_text(DEFAULT_TOML, encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            code = main(
+                [
+                    "run",
+                    "--config",
+                    str(config_path),
+                    "--out",
+                    str(out_dir),
+                    "--seed",
+                    "7",
+                    "--rounds",
+                    "50",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+            data = json.loads((out_dir / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["config"]["seed"], 7)
+            self.assertEqual(data["config"]["rounds"], 50)
+            self.assertEqual(data["summary"]["rounds"], 50)
+            self.assertEqual(data["summary"]["seed"], 7)
+            self.assertEqual(len(data["rounds"]), 50)
+            report = (out_dir / "report.html").read_text(encoding="utf-8")
+            self.assertIn("Seed 7 · 50 rounds", report)
+            self.assertIn("consensus weighted_median", report)
+
+    def test_zero_attacker_subnet_passes_all_gate_presets(self) -> None:
+        config = SubnetConfig(
+            name="clean-subnet",
+            num_miners=8,
+            num_validators=3,
+            attacks=(),
+        )
+        result = run_simulation(config, rounds=5, seed=3)
+        data = result.to_dict()
+        self.assertEqual(data["summary"]["attacker_count"], 0)
+        for preset in ("permissive", "balanced", "strict"):
+            gate = evaluate_result(data, thresholds_from_preset(preset), preset=preset)
+            self.assertTrue(gate["passed"], preset)
+            self.assertEqual(gate["failed"], 0)
+            detection = next(
+                check for check in gate["checks"] if check["metric"] == "detection_rate"
+            )
+            self.assertTrue(detection["skipped"])
+            self.assertTrue(detection["passed"])
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = Path(tmp) / "report.html"
+            data["gate"] = evaluate_result(
+                data, thresholds_from_preset("balanced"), preset="balanced"
+            )
+            write_html(data, report_path)
+            report = report_path.read_text(encoding="utf-8")
+            self.assertIn("SKIP", report)
+            self.assertIn("skipped as not applicable", report)
 
 
 if __name__ == "__main__":

@@ -89,6 +89,53 @@ published on `master` (commit `c027cb6`). The public reply on
 [Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1) and the
 `v0.3.1` release are the public response to this trial.
 
+## Trial 2 — OoJae (Clearance, netuid 756), 25 December 2026
+
+- **Tester:** OoJae, operator of Clearance (Track 1 subnet on testnet netuid
+  756), GitHub [`OoJae`](https://github.com/OoJae), repo
+  [`OoJae/clearance-subnet`](https://github.com/OoJae/clearance-subnet).
+- **Artifact tested:** `main` at commit `bd138a1` (v0.3.0, 52 tests), macOS,
+  Python 3.13.
+- **Public report:** https://github.com/KOL2016/subnet-red-team-kit/issues/2
+  (title: `external trial — OoJae (Clearance, netuid 756)`).
+
+### What they confirmed working
+
+- Quickstart ran as written; 52 of 52 tests passed.
+- `scripts/export_metagraph.py` read their subnet on the first try in about
+  4 seconds with bittensor 11.3.11.
+- `calibrate` rejects netuid 756 with a clear message because the subnet has
+  one validator and the kit requires at least three.
+
+### Defects and resolution
+
+| # | Reported issue (Issue #2) | Resolution | Regression tests |
+|---:|---|---|---|
+| 1 | `consensus = "mean"` was never read; every result was identical to `weighted_median`; `tempo` also had no effect | v0.3.2 implements stake-weighted mean without median clipping; unknown modes rejected; `tempo` documented as metadata only | `test_mean_mode_uses_stake_weighted_mean_without_median_clipping`, `test_mean_mode_differs_from_weighted_median_when_weight_is_concentrated`, `test_unknown_consensus_mode_is_rejected`, `test_consensus_mode_mean_changes_simulation` |
+| 2 | `run --seed 7 --rounds 50` still reported "Seed 42 · 200 rounds" | Already fixed in v0.3.1; v0.3.2 adds a CLI regression test pinning JSON and HTML provenance | `test_cli_seed_and_rounds_override_are_saved_in_json_and_report` |
+| 3 | Clean subnet with zero attackers failed all presets on Detection rate | v0.3.2 marks the detection check `skipped: true`, passes the gate on applicable checks, and renders `[SKIP]` / `SKIP` in console and report | `test_zero_attacker_subnet_passes_all_gate_presets`, `test_zero_attackers_skips_detection_check` |
+| 4 | Plagiarists copy 0.98 of their own random quality, not the best honest miner; winner-takes-all payout is absent | Documented as known gaps in [`model-boundaries.md`](model-boundaries.md) and in every report; planned for next minor line | — |
+| 5 | Immunity suppresses detection for `immunity_rounds`, while chain immunity only protects against deregistration | Documented as a known semantic gap; planned alignment with deregistration or metadata-only treatment | — |
+| 6 | `strength` raises detection probability, so stronger attacks earn less | Documented as detection-only and not attack power; planned separation of payoff from detectability | — |
+
+OoJae also requested memory-based, multi-week attacks (a second hotkey joining
+late, pausing after a bad week, submitting a seal after the deadline). The
+current simulator resets state every round; this is listed as a planned feature
+in [`model-boundaries.md`](model-boundaries.md), not an implemented feature.
+
+### Verification on v0.3.2
+
+```text
+python -m unittest discover -s tests       -> Ran 79 tests ... OK
+python -m redteam --version                -> subnet-red-team-kit 0.3.2
+python -m redteam run --config examples/subnet_a.toml --seed 7 --rounds 50
+  -> config.seed=7, config.rounds=50, report "Seed 7 · 50 rounds"
+```
+
+Status as of 2026-12-25: v0.3.2 code, tests, and docs are on `master`; the
+public reply on Issue #2 and the `v0.3.2` release are the response to this
+trial.
+
 ## Other conversations (not submission evidence)
 
 - **OoJae / Clearance:** an exchange about the Clearance subnet's audit and

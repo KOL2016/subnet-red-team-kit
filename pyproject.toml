@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "subnet-red-team-kit"
-version = "0.3.1"
+version = "0.3.2"
 description = "Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms"
 readme = "README.md"
 requires-python = ">=3.11"

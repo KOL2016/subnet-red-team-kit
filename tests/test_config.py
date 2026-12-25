@@ -126,7 +126,7 @@ class ConfigTests(unittest.TestCase):
         pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
         text = pyproject.read_text(encoding="utf-8")
         self.assertIn(f'version = "{redteam.__version__}"', text)
-        self.assertEqual(redteam.__version__, "0.3.1")
+        self.assertEqual(redteam.__version__, "0.3.2")
 
 
 if __name__ == "__main__":

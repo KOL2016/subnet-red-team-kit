@@ -69,7 +69,9 @@ def _run_single(
             if miner.is_attacker and miner.detected:
                 role_detection_sums[miner.role] += 1
         score_matrix = score_round(miners, validators, config, rng)
-        consensus = yuma_consensus(score_matrix, validator_stakes)
+        consensus = yuma_consensus(
+            score_matrix, validator_stakes, consensus_mode=config.consensus
+        )
         deviation = consensus_deviation(score_matrix, consensus, validator_stakes)
         gross_rewards, attack_roi = compute_rewards(
             consensus, miners, config, horizon_rounds=total_rounds

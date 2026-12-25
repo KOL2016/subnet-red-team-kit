@@ -27,9 +27,17 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> **Current version: 0.3.1 (2026-12-25).** This release responds in full to the first external trial, [Issue #1 — external trial, Swift Bot Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1). The test suite grew from 52 to **72 tests**, all offline. The model is still a transparent approximation, not a bit-exact replica of mainnet consensus.
+> **Current version: 0.3.2 (2026-12-25).** This patch responds to the second external trial, [Issue #2 — OoJae](https://github.com/KOL2016/subnet-red-team-kit/issues/2). The model is still a transparent approximation, not a bit-exact replica of mainnet consensus.
 >
-> **What is new in v0.3.1**
+> **What is new in v0.3.2**
+> - **Working consensus modes:** `consensus = "mean"` now uses a stake-weighted mean of normalized validator rows; `weighted_median` remains the default. Unknown values are rejected.
+> - **Zero-attacker gate:** when `attacker_count == 0`, the CI gate marks the detection-rate check as skipped instead of failing all presets.
+> - **Honest config provenance:** CLI `--seed` and `--rounds` overrides are stored in `result.json` and the HTML report; a regression test pins this (the v0.3.0 behavior reported in Issue #2 was already fixed in v0.3.1).
+> - **Explicit model boundaries:** known gaps (plagiarist quality, proportional payout, immunity semantics, detection-only `strength`, stateless rounds, metadata-only `tempo`) are documented in the HTML report and [`docs/model-boundaries.md`](docs/model-boundaries.md).
+>
+> **v0.3.1 (previous release) — response to Issue #1, Swift Bot Labs.** Test suite grew from 52 to 72 tests, all offline.
+>
+> **What was new in v0.3.1**
 > - **Consensus math:** validator rows are normalized to sum to 1 before the median; an all-zero result returns zeros and the run reports `nobody paid` instead of paying everyone equally.
 > - **Miner stake matters:** miner stake now scales rewards, controlled by `miner_stake_weight` (default `1.0`; `0.0` recovers pure validator-consensus accounting).
 > - **Honest ROI:** registration cost is charged once and amortized over the run; negative ROI is reported (down to `-1.0`), and ROI semantics are now explicit: `0` = break-even, `1.0` = 100% return.
@@ -226,8 +234,8 @@ seed = 42
 rounds = 200
 num_miners = 64
 num_validators = 16
-tempo = 360
-immunity_rounds = 10
+tempo = 360                    # snapshot metadata only; does not change round-based results
+immunity_rounds = 10           # suppresses detection in early rounds (not chain-identical; see docs/model-boundaries.md)
 
 colluder_validator_fraction = 0.15
 weight_copier_fraction = 0.15
@@ -309,9 +317,9 @@ Uncertainty is explicit. `--seeds 1` reports a **round-to-round bootstrap** over
 ## How the model works
 
 1. **Population.** Honest miners get quality drawn from a normal distribution. Attackers get role-specific quality multipliers and detectabilities (defaults or per-attack overrides). Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`; lower `stake_alpha` means more concentration.
-2. **Detection.** After the immunity window, each attacker is detected with probability `detector_sensitivity × detectability × (0.5 + 0.5 × strength)`. Honest miners have a small false-positive probability.
+2. **Detection.** During the first `immunity_rounds` rounds, attackers are not detected in this simulator (see [`docs/model-boundaries.md`](docs/model-boundaries.md) for the difference from chain immunity). Afterward, each attacker is detected with probability `detector_sensitivity × detectability × (0.5 + 0.5 × strength)`. Honest miners have a small false-positive probability. `strength` scales detection only; it does not change miner quality.
 3. **Validator scoring.** Honest validators score quality plus noise. Colluders boost miners in their group and penalize outsiders. Weight copiers copy an honest validator's row with small noise.
-4. **Consensus.** Each validator row is clipped to non-negative values and normalized to sum to 1 (an all-zero row stays zero). A stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. If total consensus is zero, all rewards are zero and the run reports `nobody paid`.
+4. **Consensus.** Each validator row is clipped to non-negative values and normalized to sum to 1 (an all-zero row stays zero). With `consensus = "weighted_median"` (default), a stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. With `consensus = "mean"`, the stake-weighted arithmetic mean of the normalized rows is normalized instead, without median clipping. If total consensus is zero, all rewards are zero and the run reports `nobody paid`.
 5. **Miner stake overlay.** `compute_rewards` combines the consensus share `c_j` with miner stake via `factor_j = (1 − w) + w · n · stake_j / Σ stake`, then renormalizes. `w = miner_stake_weight`; default `1.0`. With equal miner stakes or `w = 0`, this reduces to pure consensus accounting.
 6. **Accounting.** Reward shares are per-round; the total reward pool over the whole horizon is 1 abstract unit, so each round allocates `1 / rounds` of it. Registration cost is paid once and amortized per round. ROI uses cumulative net reward over total registration cost and is not clipped at zero.
 7. **Reporting.** Round metrics are aggregated with the chosen uncertainty method and rendered to JSON + HTML.
@@ -329,7 +337,7 @@ python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --s
 python3 scripts/check_gate.py reports/ci/result.json --preset balanced
 ```
 
-`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a named policy, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade.
+`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a named policy, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade. If `summary.attacker_count` is `0` (a clean subnet with no attackers configured), the detection-rate check is marked `skipped: true` and does not fail the gate; the other three checks still apply.
 
 Three presets ship in `redteam/gate.py`:
 
@@ -414,7 +422,7 @@ A third-party validator audit site, GlassBox, exposes round-level audit output a
 
 - **Track 2 relevance.** The tool is infrastructure for subnet builders, validators, and reviewers. It does not require a subnet of its own, which matches the constraint of a one-person team without a wallet or testnet TAO.
 - **Bittensor concepts modeled.** UID limits, validator stake, miner stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, row-normalized stake-weighted consensus, and all-zero "nobody paid".
-- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, live metagraph dynamics, and a subnet's own scoring code. The core simulator never fetches chain data. The optional exporter is a read-only bridge. Pair it with an external scoring harness (e.g. Incentive CI) if you need to measure real cheat payouts and feed them back through `--measured`.
+- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, live metagraph dynamics, winner-takes-all payout, chain-identical immunity/deregistration, and a subnet's own scoring code. `tempo` is provenance metadata only; while the model is round-based, it has no effect. See [`docs/model-boundaries.md`](docs/model-boundaries.md) for the remaining semantic gaps (plagiarist quality, immunity, `strength`, stateless rounds). The core simulator never fetches chain data. The optional exporter is a read-only bridge. Pair it with an external scoring harness (e.g. Incentive CI) if you need to measure real cheat payouts and feed them back through `--measured`.
 
 A metagraph snapshot can be summarized with:
 

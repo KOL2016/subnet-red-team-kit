@@ -113,7 +113,21 @@ def _render_gate(gate: dict[str, Any] | None) -> str:
     failed = int(gate.get("failed", 0))
     checks = gate.get("checks", [])
     rows = []
+    skipped_count = 0
     for check in checks:
+        skipped = bool(check.get("skipped"))
+        if skipped:
+            skipped_count += 1
+            rows.append(
+                "<tr>"
+                f"<td>{html.escape(str(check.get('label', check.get('metric'))))}</td>"
+                f"<td>{_gate_value(float(check.get('value', 0.0)), str(check.get('unit', 'share')))}</td>"
+                f"<td>{html.escape(str(check.get('operator', '')))} "
+                f"{_gate_value(float(check.get('threshold', 0.0)), str(check.get('unit', 'share')))}</td>"
+                '<td><span class="pill skip">SKIP</span></td>'
+                "</tr>"
+            )
+            continue
         ok = bool(check.get("passed"))
         rows.append(
             "<tr>"
@@ -124,11 +138,19 @@ def _render_gate(gate: dict[str, Any] | None) -> str:
             f"<td><span class=\"pill {'ok' if ok else 'bad'}\">{'PASS' if ok else 'FAIL'}</span></td>"
             "</tr>"
         )
-    detail = (
-        "All four checks are inside the policy."
-        if passed
-        else f"{failed} of {len(checks)} checks are outside the policy."
+    applicable = len(checks) - skipped_count
+    skip_note = (
+        f" {skipped_count} check(s) skipped as not applicable."
+        if skipped_count
+        else ""
     )
+    if passed:
+        detail = f"All {applicable} applicable checks are inside the policy.{skip_note}"
+    else:
+        detail = (
+            f"{failed} of {applicable} applicable checks are outside the policy."
+            f"{skip_note}"
+        )
     return (
         f'<div class="verdict {"pass" if passed else "fail"}">'
         f'<div class="verdict-label">CI gate · preset {preset}</div>'
@@ -407,6 +429,7 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
   .pill {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }}
   .pill.ok {{ background: #d9f0e2; color: var(--green); }}
   .pill.bad {{ background: #f8d7d2; color: var(--red); }}
+  .pill.skip {{ background: #e7e9ef; color: #5a6175; }}
   .highlights {{ margin: 0; padding-left: 18px; color: var(--ink); }}
   .highlights li {{ margin: 6px 0; }}
   .foot {{ margin-top: 36px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 12px; color: var(--muted); }}
@@ -432,7 +455,7 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
     <div class="eyebrow">Subnet Red Team Kit · Track 2</div>
     <h1>{html.escape(str(config.get('name', 'Subnet report')))}</h1>
     <p>Local adversarial simulation of a Bittensor-style subnet incentive mechanism. This report is a model, not a chain-exact replica.</p>
-    <p class="small">Seed {html.escape(str(config.get('seed', '')))} · {html.escape(str(config.get('rounds', '')))} rounds · {html.escape(str(len(miners)))} miners · {html.escape(str(len(result.get('validators', []))))} validators · {seed_count} seed(s)</p>
+    <p class="small">Seed {html.escape(str(config.get('seed', '')))} · {html.escape(str(config.get('rounds', '')))} rounds · consensus {html.escape(str(config.get('consensus', 'weighted_median')))} · {html.escape(str(len(miners)))} miners · {html.escape(str(len(result.get('validators', []))))} validators · {seed_count} seed(s)</p>
     <p class="small">Uncertainty scope: <b>{html.escape(ci_label)}</b> — {html.escape(str(summary.get('ci_method', '')))}</p>
   </header>
 
@@ -502,9 +525,10 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
 
   <h2>Method and limits</h2>
   <div class="panel">
-    <p><b>Pipeline.</b> Build a population, score it through validator rows, normalize each row, take a validator-stake-weighted median, clip excess weight, apply the miner stake overlay, normalize rewards, and aggregate metrics. {html.escape(str(summary.get('ci_method', '')))} is used for the 95% interval.</p>
-    <p><b>What is modeled.</b> UID limits, validator stake (consensus weights), miner stake (configurable emission overlay, default weight 1.0), tempo-like rounds, immunity, one-time registration cost amortized over the horizon, alpha emissions as reward shares, and a Yuma-style consensus approximation. Per-attack quality multipliers and detectabilities can be overridden from measured values; <code>strength</code> scales detection probability from 0.5× to 1.0× and does not alter quality.</p>
-    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, live metagraph dynamics, smart-contract correctness, invariants, or backdoors. Economic gate results are not a correctness or security audit. Quality is a scalar; detection is exogenous and probabilistic.</p>
+    <p><b>Pipeline.</b> Build a population, score it through validator rows, normalize each row, aggregate with the configured consensus mode (stake-weighted median with excess-weight clipping by default; stake-weighted mean when <code>consensus = "mean"</code>), apply the miner stake overlay, normalize rewards, and aggregate metrics. {html.escape(str(summary.get('ci_method', '')))} is used for the 95% interval.</p>
+    <p><b>What is modeled.</b> UID limits, validator stake (consensus weights), miner stake (configurable emission overlay, default weight 1.0), round-based dynamics, one-time registration cost amortized over the horizon, alpha emissions as reward shares, and either a Yuma-style weighted-median or stake-weighted-mean consensus. Per-attack quality multipliers and detectabilities can be overridden from measured values.</p>
+    <p><b>Known simplifications in this version.</b> <code>tempo</code> is preserved as metadata and does not affect round-based dynamics. <code>immunity_rounds</code> suppresses detection for new UIDs; on-chain immunity protects against deregistration while validators may still score zero. <code>strength</code> raises detection probability (0.5× to 1.0×) and does not change miner quality. A plagiarist draws its own honest-quality sample and applies its multiplier instead of copying the best honest miner. Payouts are proportional, not winner-takes-all. See <code>docs/model-boundaries.md</code> for the full list and planned changes.</p>
+    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, chain-identical immunity/deregistration, winner-takes-all payout mechanics, live metagraph dynamics, smart-contract correctness, invariants, or backdoors. Economic gate results are not a correctness or security audit. Quality is a scalar; detection is exogenous and probabilistic.</p>
     <p><b>Use.</b> Compare designs and catch regressions. Do not treat these numbers as a guarantee of mainnet behavior.</p>
   </div>
 

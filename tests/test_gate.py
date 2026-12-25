@@ -105,6 +105,20 @@ class GateTests(unittest.TestCase):
         self.assertEqual(payload["preset"], "balanced")
         self.assertEqual(len(payload["checks"]), 4)
 
+    def test_zero_attackers_skips_detection_check(self) -> None:
+        summary = self._summary(detection=0.0)
+        summary["attacker_count"] = 0
+        proc = self._run(summary, "--preset", "strict", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["passed"])
+        self.assertEqual(payload["failed"], 0)
+        detection = next(
+            check for check in payload["checks"] if check["metric"] == "detection_rate"
+        )
+        self.assertTrue(detection["skipped"])
+        self.assertTrue(detection["passed"])
+
     def test_list_presets(self) -> None:
         script = Path(__file__).resolve().parents[1] / "scripts" / "check_gate.py"
         proc = subprocess.run(

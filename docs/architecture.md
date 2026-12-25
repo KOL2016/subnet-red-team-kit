@@ -75,10 +75,10 @@ Consequence: the same config and seed produce byte-identical `result.json`. This
 For each validator row `i` and miner `j`:
 
 1. Clamp negative scores to zero and normalize the row: `r_ij = max(0, s_ij) / sum_k max(0, s_ik)`. An all-zero row stays zero. This matches the chain rule that validator rows sum to 1 before consensus.
-2. Compute the stake-weighted median `m_j = weighted_median(r_ij, stake_i)`.
-3. Clip each row-normalized score to `min(r_ij, m_j)`.
-4. Aggregate `w_j = sum_i(stake_i * clipped_ij) / sum_i(stake_i)`.
-5. If total `sum_j w_j` is zero, return all zeros and mark the round `nobody_paid = True`; otherwise normalize `w_j` to sum to 1.
+2. Aggregate according to `config.consensus`:
+   - `weighted_median` (default): compute the stake-weighted median `m_j = weighted_median(r_ij, stake_i)`, clip each row-normalized score to `min(r_ij, m_j)`, then aggregate `w_j = sum_i(stake_i * clipped_ij) / sum_i(stake_i)`.
+   - `mean`: aggregate `w_j = sum_i(stake_i * r_ij) / sum_i(stake_i)` with no median clipping. A high-stake validator therefore has proportionally more influence.
+3. If total `sum_j w_j` is zero, return all zeros and mark the round `nobody_paid = True`; otherwise normalize `w_j` to sum to 1.
 
 Worked example from Issue #1: rows `[0.9, 0.1]` and `[0.01, 0.09]` normalize to `[0.9, 0.1]` and `[0.1, 0.9]`, and equal-stake median gives `[0.5, 0.5]`. Before v0.3.1 the small-number row dominated and produced `[0.1, 0.9]`.
 

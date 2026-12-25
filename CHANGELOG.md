@@ -4,6 +4,26 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.3.2 — 2026-12-25
+
+Response to the second external trial: [Issue #2 — OoJae](https://github.com/KOL2016/subnet-red-team-kit/issues/2), run against v0.3.0 (`bd138a1`, 52 tests). This patch fixes the three quick defects and makes the remaining model boundaries explicit. Existing v0.3.1 numbers remain valid unless `consensus = "mean"` is selected or a zero-attacker subnet is gated.
+
+### Fixed
+
+- **`consensus = "mean"` is now implemented.** `yuma_consensus` accepts `consensus_mode`; `weighted_median` (default) keeps the existing Yuma-style median clipping, while `mean` computes the stake-weighted mean of normalized validator rows and normalizes without clipping. The simulator passes `config.consensus` through. Unknown modes raise `ValueError`; config loading still rejects them with `ConfigError`.
+- **Zero-attacker gate.** When `summary.attacker_count == 0`, `evaluate_result` marks the detection-rate check as `skipped: true` (`passed: true`, with a reason) instead of failing every preset. Human output prints `[SKIP]`, and the HTML report shows a `SKIP` pill and an "applicable checks" detail line. The other three checks still apply.
+- **Configured seed/rounds provenance regression test.** CLI `--seed 7 --rounds 50` already wrote `config.seed = 7`, `config.rounds = 50`, and the matching report line after the v0.3.1 fix; a CLI regression test now pins JSON and HTML provenance so the v0.3.0 defect reported in Issue #2 cannot recur.
+
+### Documented (not changed in this patch)
+
+- Added [`docs/model-boundaries.md`](docs/model-boundaries.md) and report "Known simplifications" text covering the remaining Issue #2 design gaps: plagiarist quality is not copied from the best honest miner, payout is proportional rather than winner-takes-all, immunity suppresses detection rather than protecting only against deregistration, `strength` raises detection probability instead of payoff, rounds reset state, and `tempo` is metadata only.
+- README configuration and model sections now label `tempo` as provenance metadata and describe the immunity/`strength` semantics explicitly.
+- Added external-trial record for Issue #2 in `docs/external-trials.md`.
+
+### Added
+
+- 7 new tests (total **79**): mean-mode stake weighting, mean vs median difference, unknown consensus mode rejection, consensus mode changing a simulation, CLI seed/rounds provenance in JSON and report, and zero-attacker gate/report behavior.
+
 ## 0.3.1 — 2026-12-25
 
 Response to the first external trial: [Issue #1 — external trial, Swift Bot

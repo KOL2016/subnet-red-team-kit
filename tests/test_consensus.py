@@ -52,6 +52,25 @@ class ConsensusTests(unittest.TestCase):
         self.assertTrue(all(value >= 0.0 for value in result))
         self.assertAlmostEqual(sum(result), 0.0, places=9)
 
+    def test_mean_mode_uses_stake_weighted_mean_without_median_clipping(self) -> None:
+        rows = [[1.0, 0.0], [0.0, 1.0]]
+        result = yuma_consensus(rows, [0.8, 0.2], consensus_mode="mean")
+        self.assertAlmostEqual(result[0], 0.8, places=9)
+        self.assertAlmostEqual(result[1], 0.2, places=9)
+
+    def test_mean_mode_differs_from_weighted_median_when_weight_is_concentrated(self) -> None:
+        rows = [[0.9, 0.1], [0.6, 0.4], [0.3, 0.7]]
+        stakes = [0.4, 0.3, 0.3]
+        median = yuma_consensus(rows, stakes, consensus_mode="weighted_median")
+        mean_mode = yuma_consensus(rows, stakes, consensus_mode="mean")
+        self.assertAlmostEqual(mean_mode[0], 0.63, places=9)
+        self.assertAlmostEqual(median[0], 0.51 / (0.51 + 0.28), places=6)
+        self.assertNotAlmostEqual(median[0], mean_mode[0], places=4)
+
+    def test_unknown_consensus_mode_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            yuma_consensus([[1.0, 0.0]], [1.0], consensus_mode="majority")
+
     def test_lower_alpha_means_higher_stake_concentration(self) -> None:
         # Docs used to state the direction backwards. Larger exponent alpha
         # makes power_law_stakes less concentrated (lower Gini).

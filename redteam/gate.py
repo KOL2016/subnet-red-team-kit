@@ -104,23 +104,36 @@ def evaluate_result(
 ) -> dict[str, Any]:
     """Evaluate a simulation result and return a JSON-serializable verdict."""
     summary = result.get("summary", {})
+    attacker_count = summary.get("attacker_count")
+    no_attackers = (
+        isinstance(attacker_count, (int, float))
+        and not isinstance(attacker_count, bool)
+        and int(attacker_count) == 0
+    )
     checks: list[dict[str, Any]] = []
     for key, label, operator, threshold, unit in _metric_rows(thresholds):
         value = _mean(summary, key)
-        passed = value <= threshold if operator == "<=" else value >= threshold
-        checks.append(
-            {
-                "metric": key,
-                "label": label,
-                "value": round(value, 6),
-                "operator": operator,
-                "threshold": round(threshold, 6),
-                "unit": unit,
-                "passed": passed,
-            }
+        skipped = no_attackers and key == "detection_rate"
+        passed = True if skipped else (
+            value <= threshold if operator == "<=" else value >= threshold
         )
+        check = {
+            "metric": key,
+            "label": label,
+            "value": round(value, 6),
+            "operator": operator,
+            "threshold": round(threshold, 6),
+            "unit": unit,
+            "passed": passed,
+            "skipped": skipped,
+        }
+        if skipped:
+            check["reason"] = "no attackers in this subnet; detection rate is not applicable"
+        checks.append(check)
 
-    failed = sum(1 for check in checks if not check["passed"])
+    failed = sum(
+        1 for check in checks if not check["passed"] and not check["skipped"]
+    )
     return {
         "preset": preset,
         "passed": failed == 0,
@@ -153,7 +166,13 @@ def format_human(gate: dict[str, Any]) -> str:
     preset = gate.get("preset") or "custom"
     header = f"gate preset: {preset}"
     lines = [header]
+    skipped = 0
     for check in gate.get("checks", []):
+        if check.get("skipped"):
+            skipped += 1
+            reason = check.get("reason", "not applicable")
+            lines.append(f"[SKIP] {check['label']}: {reason}")
+            continue
         status = "PASS" if check["passed"] else "FAIL"
         lines.append(
             f"[{status}] {check['label']}: "
@@ -161,12 +180,13 @@ def format_human(gate: dict[str, Any]) -> str:
             f"{check['operator']} "
             f"{format_value(check['threshold'], check['unit'])}"
         )
+    applicable = len(gate.get("checks", [])) - skipped
     if gate.get("passed"):
-        lines.append("verdict: PASS - all checks within policy")
+        lines.append("verdict: PASS - all applicable checks within policy")
     else:
         lines.append(
             f"verdict: FAIL - {gate.get('failed', 1)} of "
-            f"{len(gate.get('checks', []))} checks outside policy"
+            f"{applicable} applicable checks outside policy"
         )
     return "\n".join(lines)
 

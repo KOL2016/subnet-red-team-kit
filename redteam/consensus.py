@@ -30,18 +30,31 @@ def weighted_median(values: Sequence[float], weights: Sequence[float]) -> float:
 def yuma_consensus(
     score_matrix: Sequence[Sequence[float]],
     validator_stakes: Sequence[float],
+    consensus_mode: str = "weighted_median",
 ) -> list[float]:
     """Aggregate validator score rows into one miner score vector.
 
     Each validator row is first normalized to sum to 1 so that a validator
     which scores on a different scale cannot outvote others. An all-zero row
-    stays all zero. For each miner, take the stake-weighted median across
-    validators; scores above the median are clipped to the median, then the
-    clipped scores are aggregated by validator stake and normalized.
+    stays all zero.
+
+    Two aggregation modes are supported:
+
+    - ``weighted_median`` (default): Yuma-style approximation. For each miner,
+      take the stake-weighted median across validators, clip scores above the
+      median, then aggregate clipped scores by validator stake and normalize.
+    - ``mean``: stake-weighted arithmetic mean of the normalized validator
+      rows, then normalize. No median clipping is applied.
 
     If every normalized score is zero, the returned vector is all zeros: no
     miner is paid ("nobody paid") instead of silently splitting rewards equally.
+    An unknown ``consensus_mode`` raises ``ValueError``.
     """
+    if consensus_mode not in ("weighted_median", "mean"):
+        raise ValueError(
+            "consensus_mode must be 'weighted_median' or 'mean' "
+            f"(got {consensus_mode!r})"
+        )
     if not score_matrix:
         return []
     n_validators = len(score_matrix)
@@ -63,17 +76,25 @@ def yuma_consensus(
             normalized_rows.append([0.0] * n_miners)
 
     consensus: list[float] = []
+    total_stake = sum(validator_stakes)
     for miner_idx in range(n_miners):
         values = [normalized_rows[v][miner_idx] for v in range(n_validators)]
-        median = weighted_median(values, validator_stakes)
-        clipped = [min(value, median) for value in values]
-        total_stake = sum(validator_stakes)
-        if total_stake <= 0:
-            aggregate = sum(clipped) / n_validators
+        if consensus_mode == "mean":
+            if total_stake <= 0:
+                aggregate = sum(values) / n_validators
+            else:
+                aggregate = sum(
+                    values[v] * validator_stakes[v] for v in range(n_validators)
+                ) / total_stake
         else:
-            aggregate = sum(
-                clipped[v] * validator_stakes[v] for v in range(n_validators)
-            ) / total_stake
+            median = weighted_median(values, validator_stakes)
+            clipped = [min(value, median) for value in values]
+            if total_stake <= 0:
+                aggregate = sum(clipped) / n_validators
+            else:
+                aggregate = sum(
+                    clipped[v] * validator_stakes[v] for v in range(n_validators)
+                ) / total_stake
         consensus.append(max(0.0, aggregate))
 
     total = sum(consensus)
