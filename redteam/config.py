@@ -55,7 +55,7 @@ class SubnetConfig:
     validator_noise: float = 0.05
     detector_sensitivity: float = 0.7
     registration_cost: float = 0.002
-    miner_stake_weight: float = 1.0
+    miner_stake_weight: float = 0.0
     miner_stakes: tuple[float, ...] = field(default_factory=tuple)
     validator_stakes: tuple[float, ...] = field(default_factory=tuple)
     stake_source: str = ""
@@ -322,7 +322,7 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         validator_noise=_as_float(raw, "validator_noise", 0.05),
         detector_sensitivity=_as_float(raw, "detector_sensitivity", 0.7),
         registration_cost=_as_float(raw, "registration_cost", 0.002),
-        miner_stake_weight=_as_float(raw, "miner_stake_weight", 1.0),
+        miner_stake_weight=_as_float(raw, "miner_stake_weight", 0.0),
         miner_stakes=tuple(miner_stakes),
         validator_stakes=tuple(validator_stakes),
         stake_source=str(raw.get("stake_source", "")),
@@ -370,8 +370,9 @@ quality_std = 0.12
 validator_noise = 0.05
 detector_sensitivity = 0.70
 registration_cost = 0.002
-# 1.0 = fully stake-weighted emission split; 0.0 = validator-consensus only.
-miner_stake_weight = 1.0
+# 0.0 = stake-neutral miner payouts (matches chain behavior for zero-stake paid miners).
+# Nonzero values are an explicit opt-in stake-weighting experiment.
+miner_stake_weight = 0.0
 consensus = "weighted_median"
 collusion_boost = 0.25
 

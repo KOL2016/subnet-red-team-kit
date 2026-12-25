@@ -2,10 +2,11 @@
 
 > **Historical v0.2.0 checkpoint record.** Numbers in this file (39 tests, demo
 > attacker share 20.46%, ROI 3.326x, etc.) describe the v0.2.0 model and are kept
-> as history. Current model results differ after the v0.3.1 correctness fixes;
-> see [`CHANGELOG.md`](../CHANGELOG.md), [`external-trials.md`](external-trials.md),
-> and the README for current numbers (72 tests, demo attacker share 45.19%,
-> ROI 7.690x, subnet 8 seed 42 share 28.92%).
+> as history. Current model results differ after the v0.3.1 correctness fixes and
+> the v0.3.3 stake-neutral default; see [`CHANGELOG.md`](../CHANGELOG.md),
+> [`external-trials.md`](external-trials.md), and the README for current numbers
+> (86 tests; default `miner_stake_weight = 0.0`; demo attacker share 20.46%,
+> ROI 2.935x; subnet 8 seed 42 share 8.67%).
 
 This note records what changed after Checkpoint #1 and how to reproduce the
 evidence. It is a submission aid, not a claim that the model is chain-exact.

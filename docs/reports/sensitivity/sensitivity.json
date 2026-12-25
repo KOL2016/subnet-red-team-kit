@@ -5,10 +5,10 @@
   "ci_scope": "round-to-round",
   "base": {
     "metrics": {
-      "attacker_reward_share": 0.451866,
-      "capture_ratio": 1.112284,
+      "attacker_reward_share": 0.204627,
+      "capture_ratio": 0.503697,
       "detection_rate": 0.391538,
-      "attack_roi": 7.689721
+      "attack_roi": 2.935131
     },
     "gate_balanced_passed": false
   },
@@ -21,19 +21,19 @@
           "parameter": "registration_cost",
           "value": 0.0,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
             "attack_roi": 1.0
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
@@ -45,193 +45,193 @@
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 3,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.001,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 16.379443
+            "attack_roi": 6.870262
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              15.851196,
-              16.89078
+              6.659536,
+              7.060848
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.002,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.004,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 3.344861
+            "attack_roi": 0.967565
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              3.212799,
-              3.472695
+              0.914884,
+              1.015212
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.01,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 0.737944
+            "attack_roi": -0.212974
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              0.68512,
-              0.789078
+              -0.234046,
+              -0.193915
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 3,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.02,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": -0.131028
+            "attack_roi": -0.606487
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              -0.15744,
-              -0.105461
+              -0.617023,
+              -0.596958
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 3,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "registration_cost",
           "value": 0.2,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": -0.913103
+            "attack_roi": -0.960649
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              -0.915744,
-              -0.910546
+              -0.961702,
+              -0.959696
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 3,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         }
       ]
@@ -244,155 +244,155 @@
           "parameter": "detector_sensitivity",
           "value": 0.0,
           "metrics": {
-            "attacker_reward_share": 0.607511,
-            "capture_ratio": 1.495411,
+            "attacker_reward_share": 0.304923,
+            "capture_ratio": 0.750579,
             "detection_rate": 0.0,
-            "attack_roi": 10.6829
+            "attack_roi": 4.863896
           },
           "ci95": {
             "attacker_reward_share": [
-              0.607045,
-              0.607951
+              0.304596,
+              0.305216
             ],
             "capture_ratio": [
-              1.494245,
-              1.496522
+              0.749752,
+              0.751234
             ],
             "detection_rate": [
               0.0,
               0.0
             ],
             "attack_roi": [
-              10.673636,
-              10.691399
+              4.857991,
+              4.869458
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "detector_sensitivity",
           "value": 0.25,
           "metrics": {
-            "attacker_reward_share": 0.552681,
-            "capture_ratio": 1.360446,
+            "attacker_reward_share": 0.267316,
+            "capture_ratio": 0.658008,
             "detection_rate": 0.157115,
-            "attack_roi": 9.628485
+            "attack_roi": 4.140689
           },
           "ci95": {
             "attacker_reward_share": [
-              0.543806,
-              0.561233
+              0.264309,
+              0.270081
             ],
             "capture_ratio": [
-              1.337461,
-              1.378814
+              0.649726,
+              0.664895
             ],
             "detection_rate": [
               0.145192,
               0.168077
             ],
             "attack_roi": [
-              9.448884,
-              9.781388
+              4.07866,
+              4.193473
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "detector_sensitivity",
           "value": 0.5,
           "metrics": {
-            "attacker_reward_share": 0.505979,
-            "capture_ratio": 1.245486,
+            "attacker_reward_share": 0.236525,
+            "capture_ratio": 0.582216,
             "detection_rate": 0.2775,
-            "attack_roi": 8.730358
+            "attack_roi": 3.548561
           },
           "ci95": {
             "attacker_reward_share": [
-              0.494561,
-              0.516341
+              0.232354,
+              0.240077
             ],
             "capture_ratio": [
-              1.219504,
-              1.268867
+              0.572864,
+              0.591302
             ],
             "detection_rate": [
               0.264423,
               0.290577
             ],
             "attack_roi": [
-              8.524298,
-              8.93275
+              3.474833,
+              3.617488
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "detector_sensitivity",
           "value": 0.7,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "detector_sensitivity",
           "value": 1.0,
           "metrics": {
-            "attacker_reward_share": 0.342799,
-            "capture_ratio": 0.843813,
+            "attacker_reward_share": 0.149484,
+            "capture_ratio": 0.367961,
             "detection_rate": 0.560769,
-            "attack_roi": 5.592291
+            "attack_roi": 1.874696
           },
           "ci95": {
             "attacker_reward_share": [
-              0.326331,
-              0.360889
+              0.143493,
+              0.155592
             ],
             "capture_ratio": [
-              0.802213,
-              0.880978
+              0.354251,
+              0.382403
             ],
             "detection_rate": [
               0.539808,
               0.5825
             ],
             "attack_roi": [
-              5.293607,
-              5.910999
+              1.767471,
+              1.991904
             ]
           },
-          "gate_balanced_passed": false,
-          "gate_failed": 2,
+          "gate_balanced_passed": true,
+          "gate_failed": 0,
           "ci_scope": "round-to-round"
         }
       ]
@@ -405,89 +405,89 @@
           "parameter": "attacker_share",
           "value": 0.5,
           "metrics": {
-            "attacker_reward_share": 0.428698,
-            "capture_ratio": 2.110513,
+            "attacker_reward_share": 0.087329,
+            "capture_ratio": 0.429928,
             "detection_rate": 0.401154,
-            "attack_roi": 15.488384
+            "attack_roi": 2.358809
           },
           "ci95": {
             "attacker_reward_share": [
-              0.413389,
-              0.443522
+              0.084131,
+              0.090616
             ],
             "capture_ratio": [
-              2.037737,
-              2.183274
+              0.414933,
+              0.446516
             ],
             "detection_rate": [
               0.380385,
               0.421538
             ],
             "attack_roi": [
-              14.865559,
-              16.08124
+              2.228691,
+              2.484635
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 2,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "attacker_share",
           "value": 1.0,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "attacker_share",
           "value": 1.5,
           "metrics": {
-            "attacker_reward_share": 0.465325,
-            "capture_ratio": 0.76361,
+            "attacker_reward_share": 0.381912,
+            "capture_ratio": 0.626728,
             "detection_rate": 0.391154,
-            "attack_roi": 4.965702
+            "attack_roi": 3.896311
           },
           "ci95": {
             "attacker_reward_share": [
-              0.455314,
-              0.474796
+              0.375726,
+              0.388351
             ],
             "capture_ratio": [
-              0.749671,
-              0.779057
+              0.617198,
+              0.636679
             ],
             "detection_rate": [
               0.375128,
               0.407564
             ],
             "attack_roi": [
-              4.852521,
-              5.084241
+              3.822944,
+              3.983906
             ]
           },
           "gate_balanced_passed": false,
@@ -498,27 +498,27 @@
           "parameter": "attacker_share",
           "value": 2.0,
           "metrics": {
-            "attacker_reward_share": 0.469883,
-            "capture_ratio": 0.578318,
+            "attacker_reward_share": 0.621507,
+            "capture_ratio": 0.764932,
             "detection_rate": 0.387404,
-            "attack_roi": 3.518111
+            "attack_roi": 4.97603
           },
           "ci95": {
             "attacker_reward_share": [
-              0.460181,
-              0.479116
+              0.616246,
+              0.626857
             ],
             "capture_ratio": [
-              0.564673,
-              0.589609
+              0.758148,
+              0.771217
             ],
             "detection_rate": [
               0.370962,
               0.402788
             ],
             "attack_roi": [
-              3.423908,
-              3.609206
+              4.921003,
+              5.026464
             ]
           },
           "gate_balanced_passed": false,
@@ -536,186 +536,186 @@
           "parameter": "colluder_validator_fraction",
           "value": 0.0,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "colluder_validator_fraction",
           "value": 0.1,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "colluder_validator_fraction",
           "value": 0.15,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "colluder_validator_fraction",
           "value": 0.2,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "colluder_validator_fraction",
           "value": 0.3,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         },
         {
           "parameter": "colluder_validator_fraction",
           "value": 0.4,
           "metrics": {
-            "attacker_reward_share": 0.451866,
-            "capture_ratio": 1.112284,
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
             "detection_rate": 0.391538,
-            "attack_roi": 7.689721
+            "attack_roi": 2.935131
           },
           "ci95": {
             "attacker_reward_share": [
-              0.436553,
-              0.465903
+              0.199291,
+              0.209583
             ],
             "capture_ratio": [
-              1.075746,
-              1.14718
+              0.489922,
+              0.51522
             ],
             "detection_rate": [
               0.373077,
               0.408269
             ],
             "attack_roi": [
-              7.425598,
-              7.94539
+              2.829768,
+              3.030424
             ]
           },
           "gate_balanced_passed": false,
-          "gate_failed": 4,
+          "gate_failed": 3,
           "ci_scope": "round-to-round"
         }
       ]

@@ -82,6 +82,62 @@ The measured parameter is still an exogenous assumption. This mechanism makes
 the assumption empirical; it does not turn the simulator into the subnet's own
 scoring code.
 
+### Incentive CI JSON adapter (v0.3.3)
+
+Real [Incentive CI](https://github.com/swiftbotlabs/incentive-ci) run output can
+be consumed directly, without hand-editing into the override shapes above.
+Two input envelopes are accepted:
+
+```json
+[
+  {"strategy": "honest", "role": "field", "hotkey": "5...", "per_hotkey": 1.0},
+  {"strategy": "copier", "role": "attacker", "hotkey": "5...", "per_hotkey": 0.625},
+  {"strategy": "copier", "role": "attacker", "hotkey": "5...", "per_hotkey": 0.625}
+]
+```
+
+```json
+{"schema": "incentive-ci/run-v1", "rows": [/* same row objects */]}
+```
+
+Convert explicitly:
+
+```bash
+python3 -m redteam convert-incentive-ci \
+  --input sn13-run.json --out measured.json
+```
+
+Or pass a raw Incentive CI file directly to `calibrate`; the loader detects it
+automatically:
+
+```bash
+python3 -m redteam calibrate \
+  --snapshot examples/snapshot_subnet8.json \
+  --out examples/subnet8_measured.json \
+  --measured tests/fixtures/incentive_ci_sn13.json
+```
+
+Conversion rules:
+
+- each row is grouped by `case`; within a case, the attacker strategy's
+  `per_hotkey` reward is divided by the `field` (honest baseline) `per_hotkey`
+  reward;
+- the highest ratio across cases is used as the case-conservative
+  `quality_multiplier` for the mapped attack;
+- default strategy map: `copier -> plagiarist`, `splitter -> sybil`;
+- duplicate identical `honest`/`field` rows are skipped idempotently; duplicate
+  rows with conflicting values raise an error;
+- unmapped strategies (for example `inflater`) are listed in
+  `unmapped_strategies`; they are not forced onto an SRTK archetype. Add
+  `--map STRATEGY=ATTACK` to extend or override the map;
+- unknown target attack names or bad map syntax fail with a usage error.
+
+The adapter maps payouts, not behavior: Incentive CI strategies and SRTK's five
+attack archetypes are not one-to-one, so a mapping is an analyst decision that
+must be stated when reporting results. The real `sn13` fixture
+(`tests/fixtures/incentive_ci_sn13.json`) yields `plagiarist` quality multiplier
+`0.625027295` and `sybil` `0.5`, and lists `inflater` as unmapped.
+
 ### 3. GitHub Action
 
 ```yaml
@@ -186,6 +242,10 @@ It does not keep:
 
 That boundary is deliberate. The tool tests an incentive design, not a specific
 operator's identity.
+
+`calibrate` does not write an explicit `miner_stake_weight`; the generated
+config therefore uses the v0.3.3 default `0.0` (stake-neutral). Add
+`"miner_stake_weight": 1.0` by hand only for an explicit stake-overlay ablation.
 
 ## Output contract
 

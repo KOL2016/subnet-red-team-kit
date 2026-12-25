@@ -32,7 +32,7 @@ trial is useful because it finds defects the author missed.
 | 1 | Simulator never runs the subnet's scoring code; every attacker is two constants, so a design that pays copiers and one that stops them get the same report | `QUALITY_MULTIPLIER` / `DETECTABILITY` were module constants; no per-attack config | `AttackSpec` accepts optional `quality_multiplier` and `detectability`; `Miner` carries both; `redteam calibrate --measured FILE` imports measured values (three accepted JSON shapes, unknown type exits 2) | `test_per_attack_overrides_quality_and_detectability`, `test_attack_measured_overrides_are_parsed`, `test_invalid_attack_override_is_rejected`, `tests/test_sensitivity.py` calibrate `--measured` tests |
 | 2 | If every miner gets 0, everybody is paid equally (`yuma_consensus` returns equal shares) | Zero total consensus fell into a uniform fallback | All-zero matrix returns zeros; `RoundMetrics.nobody_paid`; `payout_status = "nobody paid"`; report banner; console line `Payout: nobody paid (all miner rewards are zero)` | `test_all_zero_scores_return_zeros_not_uniform`, `test_all_zero_consensus_reports_nobody_paid` |
 | 3 | Validator rows were not normalized to sum to 1 before the median; `[0.9, 0.1]` vs `[0.01, 0.09]` gave `[0.1, 0.9]` instead of `[0.5, 0.5]` | Weighted median used raw validator outputs | Each row clamps negatives and normalizes to sum 1 (all-zero row stays zero) before the median; resulting consensus still normalized; equal stake on the Issue example returns `[0.5, 0.5]` | `test_rows_are_normalized_before_median`, `test_single_zero_row_is_handled`, `test_lower_alpha_means_higher_stake_concentration` |
-| 4 | Miner stake changes nothing; sybil's 0.08 and colluder's 1.5 stake factors have no effect | Rewards used consensus weights only; miner stakes never entered `compute_rewards` | New `miner_stake_weight` (default 1.0, range [0, 1]); `factor_j = (1-w) + w * n * stake_j / sum(stake)` renormalized; `w = 0` recovers pure consensus; equal stakes are neutral; all-zero effective weight gives zero | `test_miner_stake_changes_simulation_rewards`, `test_miner_stake_weight_zero_ignores_miner_stakes`, `test_invalid_miner_stake_weight_is_rejected` |
+| 4 | Miner stake changes nothing; sybil's 0.08 and colluder's 1.5 stake factors have no effect | Rewards used consensus weights only; miner stakes never entered `compute_rewards` | v0.3.1 added `miner_stake_weight` (then default 1.0, range [0, 1]); `factor_j = (1-w) + w * n * stake_j / sum(stake)` renormalized. **v0.3.3 follow-up:** after on-chain confirmation that miner stake does not change payout, the default is now `0.0` (stake-neutral); `1.0` is an explicit ablation | `test_miner_stake_changes_simulation_rewards`, `test_miner_stake_weight_zero_ignores_miner_stakes`, `test_invalid_miner_stake_weight_is_rejected`, `test_default_miner_stake_weight_is_stake_neutral` |
 | 5 | 95% interval covers only one drawn population; only 18/40 (demo) and 23/40 (subnet 8) other-seed results fell inside it | Bootstrap resampled rounds of a single seed and was not labelled | Single-seed CI now labelled `round-to-round`; `--seeds N` runs consecutive seeds and reports cross-seed 2.5%–97.5% percentile range with `seed_min`/`seed_max`/`seed_std`; `result.json` includes `seed_summaries` | `test_multi_seed_reports_cross_seed_ci_and_is_deterministic`, `test_single_seed_labels_round_to_round_ci`, `test_cli_seeds_writes_cross_seed_result` |
 | 6 | Attack ROI clipped at 0; cost charged every round though registration is one-time; 100x fee still printed 0.0 instead of negative | `max(0, gross - cost)` per attacker; per-round cost; ROI did not distinguish loss | One-time cost amortized over horizon; net not clipped; ROI = `(horizon gross − total cost) / total cost`, down to `-1.0`; `0` = break-even, `1.0` = 100% return; report wording corrected | `test_roi_supports_negative_values_and_one_time_cost`, `tests/test_sensitivity.py::test_sweep_shows_negative_roi_at_high_registration_cost` |
 | 7 (small) | `docs/architecture.md` said higher alpha means more concentration; measured Gini 0.61 at alpha 1.2 vs 0.20 at alpha 3.0 | Wording error | Architecture and configuration comments corrected: lower alpha means more concentration; README comment fixed | `test_lower_alpha_means_higher_stake_concentration` guards the direction |
@@ -88,6 +88,48 @@ Status as of 2026-12-25: code fixes, tests, docs, and regenerated numbers are
 published on `master` (commit `c027cb6`). The public reply on
 [Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1) and the
 `v0.3.1` release are the public response to this trial.
+
+### Follow-up trial and resolution in v0.3.3 (26 December 2026)
+
+After reading the v0.3.1 reply, Swift Bot Labs clarified the mainnet behavior
+behind point 4: on Bittensor a miner's own stake does not change what it is
+paid, and many paid miners carry zero stake. They also attached a real
+Incentive CI JSON export (`incentive-ci-json.zip`, containing
+`sn13-run.json`, generated with Incentive CI 0.4.4 from
+`incentive-ci run examples/sn13 --json`) to show the actual output shape: a
+plain JSON list of rows with `strategy`, `role`, `case`, `hotkey`, and
+`per_hotkey` fields, with a future schema-wrapped
+`{"schema": "incentive-ci/run-v1", "rows": [...]}` form documented upstream.
+
+Resolution in v0.3.3:
+
+- **Stake-neutral default.** `miner_stake_weight` now defaults to `0.0` in
+  `SubnetConfig`, `from_dict`, and the generated TOML. Configs that omit the
+  field adopt `0.0`; `1.0` remains available only as an explicit stake-overlay
+  ablation.
+- **Real Incentive CI adapter.** `redteam/incentive_ci.py` and
+  `redteam convert-incentive-ci --input --out [--map STRATEGY=ATTACK]` convert
+  both plain-list and schema-wrapped output. `calibrate --measured` auto-detects
+  Incentive CI files. Default map is `copier -> plagiarist`, `splitter -> sybil`;
+  per case the attacker `per_hotkey` is divided by the `field` baseline, and the
+  highest ratio across cases becomes the conservative `quality_multiplier`.
+  Unmapped strategies such as `inflater` are reported, not force-mapped.
+- **Real fixture.** `tests/fixtures/incentive_ci_sn13.json` is the real
+  `sn13-run.json` from the ZIP (79 rows). Conversion yields `plagiarist`
+  quality multiplier `0.625027295` and `sybil` `0.5`; duplicate identical
+  `honest`/`field` rows are skipped idempotently, conflicting duplicates raise.
+- **Evidence regenerated.** README, demo/subnet 8/testnet case studies,
+  sensitivity, interactions, PITCH, and report text now use the v0.3.3 default.
+  Former `w = 1.0` numbers are labelled as ablations.
+- **Tests.** `python -m unittest discover -s tests` reports `Ran 86 tests ...
+  OK`; `python -m redteam --version` reports `subnet-red-team-kit 0.3.3`.
+- **Release.** Tag and release `v0.3.3` and a public reply on Issue #1 record
+  this resolution.
+
+Remaining boundary: the adapter maps payouts to SRTK's attack archetypes; it
+still does not execute a subnet's scoring code, and `inflater` and other
+Incentive CI strategies outside the default map require an explicit analyst
+mapping.
 
 ## Trial 2 — OoJae (Clearance, netuid 756), 25 December 2026
 
@@ -147,9 +189,13 @@ trial.
 
 ## Open items
 
-- Swift Bot Labs has not yet re-run v0.3.1; their retest is the next external
-  check.
-- The measured import has been tested with synthetic JSON and the documented
-  three shapes, not with a real Incentive CI output file (Incentive CI does not
-  yet emit this schema). A small adapter or a joint format decision is the next
-  step if the partnership continues.
+- Swift Bot Labs has not yet re-run v0.3.3; their retest is the next external
+  check. v0.3.3 already applies their `miner_stake_weight = 0.0` correction and
+  consumes their real `sn13` Incentive CI JSON as a committed fixture.
+- The adapter currently auto-maps only `copier -> plagiarist` and
+  `splitter -> sybil`. Other Incentive CI strategies (`inflater`, etc.) require
+  an explicit `--map` decision; no default mapping is claimed.
+- OoJae's Issue #2 design gaps (plagiarist copying the best honest miner,
+  winner-takes-all payout, immunity semantics, `strength` payoff separation,
+  multi-round memory) remain documented in [`model-boundaries.md`](model-boundaries.md)
+  and are scheduled for the next minor line, not v0.3.3.

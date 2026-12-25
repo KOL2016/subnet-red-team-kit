@@ -16,14 +16,26 @@ This case study complements [`case-study-subnet8.md`](case-study-subnet8.md)
 4. fresh 200-round calibrated runs and CI gate verdicts on `test` netuid 1, 4, 6,
    plus cross-seed ranges for `test` 1 and 6.
 
-> **v0.3.1 note (2026-12-25).** Sections 4–5 were regenerated on v0.3.1, which
-> normalizes validator rows, weights miner stake (`miner_stake_weight = 1.0`),
-> charges registration cost once, and reports cross-seed uncertainty. The
-> v0.3.0 HTML reports remain at their old URLs as an archive and their numbers
-> are **not** comparable. New reports are listed below.
+> **v0.3.3 note (2026-12-26).** Sections 4–5 were regenerated on v0.3.3, which
+> keeps the v0.3.1 consensus and cost fixes and changes the default
+> `miner_stake_weight` to `0.0` (stake-neutral), following the post-trial
+> correction in Issue #1. The v0.3.1 numbers in earlier reports used an explicit
+> `miner_stake_weight = 1.0` stake overlay and are retained only as an ablation
+> archive; they are **not** comparable to the primary numbers below.
 
-Generated reports from the v0.3.1 run (self-contained, committed in
+Generated reports from the v0.3.3 run (self-contained, committed in
 `docs/reports/`):
+
+- [v0.3.3 demo report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-demo-report.html)
+- [v0.3.3 subnet 8 seed-42 report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-subnet8-report.html)
+- [v0.3.3 subnet 8 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-subnet8-20seeds-report.html)
+- [v0.3.3 testnet 1 report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-testnet1-report.html)
+- [v0.3.3 testnet 1 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-testnet1-20seeds-report.html)
+- [v0.3.3 testnet 4 report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-testnet4-report.html)
+- [v0.3.3 testnet 6 zero-stake report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-testnet6-zero-stake-report.html)
+- [v0.3.3 testnet 6 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-testnet6-20seeds-report.html)
+
+Archived v0.3.1 reports (`miner_stake_weight = 1.0` ablation; do not mix with the primary numbers):
 
 - [v0.3.1 demo report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-demo-report.html)
 - [v0.3.1 subnet 8 seed-42 report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-subnet8-report.html)
@@ -50,7 +62,7 @@ exporter needs the Bittensor SDK:
 
 ```bash
 python3 -m pip install -e ".[snapshot]"   # installs bittensor>=11.0; verified on 11.3.17
-python3 -m unittest discover -s tests     # 72 tests, all offline, no chain needed
+python3 -m unittest discover -s tests     # 86 tests, all offline, no chain needed
 ```
 
 Every number below was produced by running the unmodified CLI commands shown in
@@ -186,15 +198,16 @@ safeguards built into the code:
 - **The generated config and HTML report declare it in `stake_source`**, e.g.
   `... include_zero_stake_miners=True (zero_stake_miners=27, zero_stake_floor=1, calibration-weight floor only; on-chain stakes unchanged)`.
 - **No synthetic consensus power is created by the floor**: in the simulator,
-  miner_stake is normalized within the miner group. Before v0.3.1 it was used
-  only for descriptive statistics; since v0.3.1 it also scales rewards through
-  `miner_stake_weight = 1.0`. Therefore, in a zero-stake-included run the 27
-  included testnet 6 miners receive the equal floor stake `1.0` and the
-  attacker/honest stake differences are equalized relative to a run using
-  observed nonzero stakes. Consensus voting weight still uses `validator_stakes`
-  only. Including zero-stake neurons changes the miner population, the
-  attack-count allocation, role shuffle, and now the miner-stake overlay; this
-  is an explicit modeling choice labeled in `stake_source`.
+  miner_stake is normalized within the miner group. Since v0.3.3 it enters
+  reward accounting only when `miner_stake_weight > 0`; the default `0.0` is
+  stake-neutral. Therefore, in a zero-stake-included run the 27 included testnet 6
+  miners receive the equal floor stake `1.0`, and because all miners then carry
+  equal stake the default `w = 0.0` run and the explicit `w = 1.0` ablation give
+  the same result on this scenario. Consensus voting weight always uses
+  `validator_stakes` only. Including zero-stake neurons changes the miner
+  population, the attack-count allocation, role shuffle, and the stake vector
+  used only if a nonzero overlay is enabled; this is an explicit modeling choice
+  labeled in `stake_source`.
 
 ### 3.3 Why we deliberately keep the `>= 3` validator floor
 
@@ -212,7 +225,7 @@ this safety floor silently or via flags.
 
 Protocol identical to the subnet 8 case study: `--rounds 200 --seed 42`,
 `stake_assignment = shuffle`, `consensus = weighted_median`,
-`miner_stake_weight = 1.0`, default parameters
+`miner_stake_weight = 0.0` (default), default parameters
 (`colluder_validator_fraction = 0.15`, `weight_copier_fraction = 0.15`,
 `registration_cost = 0.002`), and CI gate preset `balanced`
 (`max_attacker_share = 0.18`, `max_capture_ratio = 1.0`,
@@ -233,15 +246,22 @@ validator-side attacks are active by default (`round(16*0.15) = 2` colluding
 validators and 2 weight-copier validators). Small-population results must be read
 as stress tests of a specific topology, not as a forecast of a production subnet.
 
-### 200-round simulation metrics (v0.3.1, seed 42)
+### 200-round simulation metrics (v0.3.3, seed 42, default `w = 0.0`)
 
 All three runs have `payout_status = "paid"` and 0 `nobody_paid_rounds`.
 
 | Scenario | Attacker reward share | Capture ratio | Detection rate | Attack ROI | Balanced gate verdict |
 |---|---:|---:|---:|---:|---|
-| `test` 1 default | 7.36% [7.12%, 7.58%] | 0.3537 | 38.56% [36.79%, 40.29%] | 0.415 [0.367, 0.460] | **FAIL** (1/4: detection < 45%) |
-| `test` 4 default | 26.50% [24.44%, 28.65%] | 0.3975 | 36.25% [31.50%, 41.00%] | 65.25 [59.70, 70.45] | **FAIL** (3/4: share, detection, ROI) |
-| `test` 6 zero-stake | 9.93% [9.36%, 10.47%] | 0.4467 | 39.92% [36.75%, 43.08%] | 7.27 [6.79, 7.76] | **FAIL** (2/4: detection, ROI) |
+| `test` 1 default | 9.10% [8.84%, 9.33%] | 0.4375 | 38.56% [36.79%, 40.29%] | 0.750 [0.698, 0.801] | **FAIL** (1/4: detection < 45%) |
+| `test` 4 default | 39.49% [36.92%, 42.30%] | 0.5924 | 36.25% [31.50%, 41.00%] | 97.728 [90.728, 104.218] | **FAIL** (3/4: share, detection, ROI) |
+| `test` 6 zero-stake | 9.93% [9.36%, 10.47%] | 0.4467 | 39.92% [36.75%, 43.08%] | 7.272 [6.792, 7.755] | **FAIL** (2/4: detection, ROI) |
+
+The `test` 6 zero-stake numbers are identical to v0.3.1. The zero-stake floor
+sets every included miner's stake to `1.0`, so the miner stake vector is flat;
+with equal stakes the default `w = 0.0` and the `w = 1.0` ablation are
+algebraically equivalent for this scenario. For `test` 1 and `test` 4 the
+v0.3.1 numbers (`7.36%` and `26.50%` attacker share) came from the nonzero-stake
+overlay and are historical ablations only.
 
 ### How to read these numbers correctly (important)
 
@@ -303,23 +323,25 @@ the run.
 
 ---
 
-## 5. Cross-seed check on testnet (v0.3.1)
+## 5. Cross-seed check on testnet (v0.3.3, default `w = 0.0`)
 
 Issue #1 point 5 showed that a single-seed round CI is too narrow for design
-comparisons. On v0.3.1, three testnet runs were repeated over seeds 42–61:
+comparisons. On v0.3.3, the testnet runs were repeated over seeds 42–61:
 
 | Scenario | Attacker share, mean [95% cross-seed range] | Capture ratio | Detection rate | Attack ROI |
 |---|---:|---:|---:|---:|
-| `test` 1 default, 20 seeds | 9.15% [7.79%, 10.24%] | 0.440 [0.375, 0.492] | 38.14% [36.95%, 39.17%] | 0.760 [0.498, 0.969] |
+| `test` 1 default, 20 seeds | 9.03% [8.53%, 9.45%] | 0.434 [0.410, 0.454] | 38.14% [36.95%, 39.17%] | 0.736 [0.641, 0.817] |
 | `test` 6 zero-stake, 20 seeds | 9.57% [8.10%, 11.24%] | 0.431 [0.365, 0.506] | 39.27% [37.91%, 40.59%] | 6.978 [5.750, 8.369] |
 
-Compared with the single-seed numbers in section 4, the cross-seed range is wider
-than the round-to-round CI (e.g. `test` 1 detection crosses from 38.56% single
-seed to a 36.95%–39.17% seed range; `test` 6 attacker share spans 8.10%–11.24%
-rather than 9.36%–10.47%). The `finney` 8 16-day drift comparison from the v0.3.0
-case study is omitted here because that 2026-12-24 snapshot was not committed
-and its numbers came from the old consensus-only model; re-export a fresh
-snapshot and rerun with `--seeds 20` before making a drift claim.
+The `test` 1 20-seed mean moved from the v0.3.1 ablation's `9.15% [7.79%, 10.24%]`
+to `9.03% [8.53%, 9.45%]`: without the miner-stake overlay the cross-seed spread
+is slightly narrower. The `test` 6 zero-stake row is unchanged from v0.3.1
+because the zero-stake floor equalizes all miner stakes, making `w = 0.0` and
+`w = 1.0` equivalent there. As in section 4, the cross-seed range remains wider
+than a single-seed round CI. The `finney` 8 16-day drift comparison from the
+v0.3.0 case study is omitted here because that 2026-12-24 snapshot was not
+committed and its numbers came from the old consensus-only model; re-export a
+fresh snapshot and rerun with `--seeds 20` before making a drift claim.
 
 **Takeaway for CI users:** pinning a snapshot once is fine for regression tests of
 the simulator, but not for claiming a subnet is currently safe. Re-export at

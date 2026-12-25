@@ -34,7 +34,7 @@ simulator.py
      scoring.score_round()          -> validator x miner matrix
      consensus.yuma_consensus()     -> row-normalized stake-weighted median
      consensus.consensus_deviation()
-     scoring.compute_rewards()      -> gross rewards (with miner-stake overlay) + horizon ROI
+     scoring.compute_rewards()      -> gross rewards (stake-neutral by default; optional stake overlay) + horizon ROI
      scoring.compute_round_metrics()
       |
       v
@@ -46,6 +46,7 @@ report.write_json() + report.write_html()
 
 sensitivity.py: one-at-a-time sweeps around a base config
 snapshot.py calibrate: optional --measured FILE merges per-attack quality/detectability/strength
+incentive_ci.py: converts real Incentive CI JSON (plain list or schema wrapper) to measured overrides
 ```
 
 ## Module responsibilities
@@ -62,6 +63,7 @@ snapshot.py calibrate: optional --measured FILE merges per-attack quality/detect
 | `sensitivity.py` | One-at-a-time sweeps of cost, detector, attacker share, collusion | Each point carries metrics, 95% CI, and balanced-gate status |
 | `report.py` | JSON and self-contained HTML | HTML has no external network dependency |
 | `snapshot.py` | Read-only metagraph normalization, summary, and config calibration | Missing fields fail loudly; zero-stake neurons are excluded |
+| `incentive_ci.py` | Real Incentive CI JSON adapter and strategy mapping | Unmapped strategies are reported, never force-mapped; conflicting duplicate rows fail |
 | `cli.py` | Argument parsing and exit codes | Config errors return 2, runtime errors return 1 |
 
 ## Determinism
@@ -95,7 +97,12 @@ factor_j = (1 - miner_stake_weight) + miner_stake_weight * n * stake_j / sum_k s
 gross_j  = w_j * factor_j / sum_k (w_k * factor_k)
 ```
 
-With `miner_stake_weight = 0.0`, `gross_j = w_j` (pure consensus accounting). With equal miner stakes or `miner_stake_weight = 1.0`, `factor_j` is uniform or linear in stake respectively. All-zero consensus yields all-zero gross rewards and the run reports `payout_status = "nobody paid"`.
+With `miner_stake_weight = 0.0` (the default since v0.3.3), `gross_j = w_j`
+(pure consensus accounting; miner stake does not enter reward). Nonzero values
+are an explicit opt-in experiment. With equal miner stakes, any `w` gives a
+uniform factor; with `miner_stake_weight = 1.0`, `factor_j` is linear in stake.
+All-zero consensus yields all-zero gross rewards and the run reports
+`payout_status = "nobody paid"`.
 
 Registration cost is charged once per attacker UID, amortized over the simulation horizon. The gross shares above sum to 1 per round; the total reward pool over the whole horizon is defined as 1 abstract unit, so each round allocates `1 / horizon_rounds` of it. Net attacker reward is not clipped:
 
@@ -109,7 +116,7 @@ Thus `ROI = 0` is break-even, `ROI = 1.0` is a 100% return, and a losing attack 
 
 ## Uncertainty
 
-`metrics.summarize_rounds` computes the round-to-round bootstrap (800 resamples, single seed) and labels it `ci_scope = "round-to-round"`. It describes simulation noise for one drawn population only. With `--seeds N`, `simulator.run_simulation` runs seeds `base_seed + 0 .. base_seed + N - 1`, and `metrics.summarize_seed_means` reports the empirical 2.5%/97.5% percentile range of per-seed means, labelled `ci_scope = "cross-seed"`, with `seed_min`, `seed_max`, and `seed_std`. This responds to Issue #1 point 5: on subnet 8 the 20-seed attacker-share range is `[0.41%, 34.87%]`, far wider than any single-seed round CI.
+`metrics.summarize_rounds` computes the round-to-round bootstrap (800 resamples, single seed) and labels it `ci_scope = "round-to-round"`. It describes simulation noise for one drawn population only. With `--seeds N`, `simulator.run_simulation` runs seeds `base_seed + 0 .. base_seed + N - 1`, and `metrics.summarize_seed_means` reports the empirical 2.5%/97.5% percentile range of per-seed means, labelled `ci_scope = "cross-seed"`, with `seed_min`, `seed_max`, and `seed_std`. This responds to Issue #1 point 5: under the v0.3.3 stake-neutral default, the subnet 8 20-seed attacker-share range is `[8.36%, 9.07%]`; the wider v0.3.1 range `[0.41%, 34.87%]` came from the explicit `w = 1.0` stake-overlay ablation.
 
 ## Population model
 
@@ -129,16 +136,17 @@ The code is intentionally small. The easiest extensions are:
 4. **New gate preset**: add a `GateThresholds` entry to `GATE_PRESETS`; the CLI, action, and report pick it up without further wiring.
 5. **New interaction pair**: add the single-role and combined scenarios to `SCENARIOS` and the pair to `PAIRS`; keep the attacker count constant so the comparison stays valid.
 6. **Report sections**: add SVG panels in `report.py`; keep all assets inline.
-7. **Measured attack adapters**: extend `_load_measured_overrides` in `cli.py` to accept another harness's JSON schema.
+7. **Measured attack adapters**: `incentive_ci.py` handles real Incentive CI JSON (plain list and schema wrapper); extend `_load_measured_overrides` in `cli.py` to auto-detect another harness's schema.
 8. **Sensitivity axes**: add an axis to `run_sensitivity` in `sensitivity.py`; record `applicable = False` when the base config does not use the lever.
 
 ## Testing strategy
 
 - Unit tests for config validation, weighted median, Gini, snapshot parsing,
   calibration, real stake-vector handling, row normalization, all-zero consensus
-  and `nobody paid`, miner-stake weighting, negative ROI and one-time cost,
-  per-attack overrides, multi-seed uncertainty, measured calibration input, and
-  sensitivity sweep.
+  and `nobody paid`, miner-stake weighting and the stake-neutral default,
+  negative ROI and one-time cost, per-attack overrides, multi-seed uncertainty,
+  measured calibration input, Incentive CI JSON conversion (real `sn13` fixture
+  and schema wrapper), and sensitivity sweep.
 - Determinism test: same seed, identical `to_dict()`; multi-seed deterministic.
 - Bounded-metric test: all rates stay in [0, 1].
 - Report test: HTML is self-contained, contains no `http://` or `https://`
@@ -149,9 +157,9 @@ The code is intentionally small. The easiest extensions are:
 - Interaction tests: all seven scenarios present, combined scenarios keep the
   attacker count at 12, verdicts stay in the legal set, Markdown contains the
   tables and method, and the matrix is deterministic.
-- Action and CI smoke tests: the preset list, a negative smoke check that the
-  corrected demo fails stock `permissive` with exit 1, an override-based green
-  path, the interaction matrix, and the composite action with `preset: permissive`
-  and explicit share/ROI overrides.
+- Action and CI smoke tests: the preset list, a positive smoke check that the
+  stake-neutral demo passes stock `permissive`, a negative smoke check that the
+  demo fails `balanced` with exit 1, an explicit threshold-override green path,
+  the interaction matrix, and the composite action with `preset: permissive`.
 
 The CI workflow runs the suite on Python 3.11 and 3.12, then performs a short CLI smoke run.

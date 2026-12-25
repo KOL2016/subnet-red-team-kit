@@ -113,10 +113,10 @@ verdict, and runs the gate check. Optional per-repository overrides:
 ```
 
 Pin a tag or commit SHA rather than `master` when the policy must be frozen.
-The repository's own CI runs the action with `preset: permissive` plus explicit
-share/ROI overrides against the demo config (the corrected demo fails the stock
-permissive bar), and separately checks that the unoverridden permissive gate
-exits 1 as documented.
+The repository's own CI runs the action with `preset: permissive` against the
+demo config; under the v0.3.3 stake-neutral default that gate passes. CI then
+separately runs the unoverridden `balanced` gate and asserts it exits 1, and
+keeps an explicit threshold-override pass check to exercise that path.
 
 ## Adoption checklist
 

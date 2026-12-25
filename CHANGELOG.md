@@ -4,9 +4,69 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.3.3 — 2026-12-26
+
+Follow-up correction to the first external trial: Swift Bot Labs confirmed on
+chain that a miner's own stake does not change its payout, and that many paid
+miners carry zero stake. This patch makes the default model stake-neutral,
+connects real Incentive CI JSON, and regenerates all evidence. Primary numbers
+from v0.3.1/v0.3.2 used the explicit `miner_stake_weight = 1.0` overlay and are
+retained only as labelled ablations.
+
+### Changed
+
+- **Default `miner_stake_weight` is now `0.0`.** `SubnetConfig.miner_stake_weight`,
+  `from_dict`, and the generated TOML default to `0.0` (stake-neutral;
+  `gross_j = w_j`). Nonzero values are an explicit opt-in experiment; `1.0`
+  reproduces the former linear miner-stake overlay. Configs that omit the field
+  silently move to the corrected default; configs that set it are unchanged.
+- **Documentation and evidence recalibrated.** Demo, subnet 8, testnet 1/4/6,
+  sensitivity, and interaction outputs were regenerated under the default
+  `w = 0.0`. Former v0.3.1 numbers (`45.19%` demo share, `28.92%` subnet 8 share,
+  `92.06%` stress share, `+1.8136 pp` interaction, etc.) are labelled as the
+  `w = 1.0` ablation in README, case studies, PITCH, and report text.
+- **Report wording.** `redteam/report.py` states the default miner stake overlay
+  as `0.0 / stake-neutral` and mentions Incentive CI conversion as a measured
+  input.
+- **CI demo gate.** Because the default demo now passes `permissive`, the CI
+  workflow asserts permissive passes, then asserts `balanced` fails with exit
+  code 1, and keeps an explicit threshold-override pass path. The action smoke
+  job no longer needs share/ROI overrides.
+
+### Added
+
+- **`redteam/incentive_ci.py` and `redteam convert-incentive-ci`.** Converts
+  Incentive CI JSON to `--measured` overrides. Accepts the current plain list of
+  rows and the future `{"schema": "incentive-ci/run-v1", "rows": [...]}` wrapper.
+  Default strategy map is `copier -> plagiarist` and `splitter -> sybil`;
+  `--map STRATEGY=ATTACK` extends or overrides it. For each case the adapter
+  divides the attacker `per_hotkey` reward by that case's `field` `per_hotkey`
+  reward and takes the highest ratio across cases as a conservative
+  `quality_multiplier`. Unmapped strategies (for example `inflater`) are
+  reported, not force-mapped. `--measured` auto-detects Incentive CI input.
+- **Real fixture and tests.** `tests/fixtures/incentive_ci_sn13.json` is the real
+  `incentive-ci run examples/sn13 --json` output (79 rows, duplicate identical
+  `honest`/`field` rows handled idempotently; conflicting duplicates raise).
+  `tests/test_incentive_ci.py` covers real-fixture conversion, schema wrapper,
+  conflict rejection, unknown strategy handling, and CLI/calibrate integration.
+- 7 new tests (total **86**): five Incentive CI adapter tests plus default
+  stake-neutral config and simulation tests.
+- New reports: `docs/reports/v033-*.html` for demo, subnet 8, testnet 1/4/6 and
+  20-seed runs; updated `docs/reports/sensitivity/`;
+  `docs/case-subnet8-metrics-v033.html` and `.png`;
+  `docs/report-preview-v033.png`.
+
+### Notes
+
+- `incentive-ci` attacker strategies and SRTK's five attack archetypes are not
+  one-to-one. The default adapter maps only `copier` and `splitter`; teams using
+  other strategies must supply `--map` explicitly.
+- The `w = 1.0` subnet 8 20-seed range `[0.41%, 34.87%]` reflects the old
+  stake-overlay formula and is no longer the default behavior.
+
 ## 0.3.2 — 2026-12-25
 
-Response to the second external trial: [Issue #2 — OoJae](https://github.com/KOL2016/subnet-red-team-kit/issues/2), run against v0.3.0 (`bd138a1`, 52 tests). This patch fixes the three quick defects and makes the remaining model boundaries explicit. Existing v0.3.1 numbers remain valid unless `consensus = "mean"` is selected or a zero-attacker subnet is gated.
+Response to the second external trial: [Issue #2 — OoJae](https://github.com/KOL2016/subnet-red-team-kit/issues/2), run against v0.3.0 (`bd138a1`, 52 tests). This patch fixes the three quick defects and makes the remaining model boundaries explicit. At the time of release, existing v0.3.1 numbers remained valid unless `consensus = "mean"` was selected or a zero-attacker subnet was gated; v0.3.3 later changed the default `miner_stake_weight` to `0.0` and regenerated all primary numbers.
 
 ### Fixed
 
@@ -30,7 +90,9 @@ Response to the first external trial: [Issue #1 — external trial, Swift Bot
 Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1), run against
 v0.3.0 (`bd138a1`, 52 tests). This release changes model semantics; results
 produced by 0.3.0 are not directly comparable (notably `attack_roi` and every
-stake-dependent number).
+stake-dependent number). **Historical note:** this release's `miner_stake_weight`
+default was `1.0`; v0.3.3 changed the default to `0.0` and all v0.3.1 numbers
+shown in docs are retained as `w = 1.0` ablation references only.
 
 ### Fixed (model correctness, Issue #1)
 
@@ -42,10 +104,12 @@ stake-dependent number).
   instead of uniform shares. `RoundMetrics.nobody_paid` is set when total gross
   rewards are zero or less; `summary.payout_status` is `"nobody paid"` for a run
   with no paid round; the console and report print a payout banner.
-- **Miner stake now affects rewards.** New `miner_stake_weight` config field
-  (default `1.0`, range `[0, 1]`). `compute_rewards` applies
+- **Miner stake now affects rewards (historical; default changed to `0.0` in
+  v0.3.3).** New `miner_stake_weight` config field
+  (v0.3.1 default `1.0`, range `[0, 1]`). `compute_rewards` applies
   `factor_j = (1 − w) + w · n · stake_j / Σ stake` and renormalizes. `w = 0`
   recovers pure validator-consensus accounting; equal miner stakes are neutral.
+  v0.3.3 flips the default to `0.0` (stake-neutral).
 - **Honest ROI.** Registration cost is charged once and amortized over the
   horizon; the total reward pool over the horizon is 1 abstract unit (each round
   allocates `1 / rounds`). `net_attacker` is no longer clipped at zero, so ROI

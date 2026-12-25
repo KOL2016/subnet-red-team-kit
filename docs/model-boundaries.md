@@ -14,6 +14,16 @@ result is not over-read. The list was expanded from the second external trial,
   change any result.
 - `netuid`, `block`, `network`, and `source` are provenance fields only.
 
+## Miner stake in rewards
+
+Since v0.3.3, `miner_stake_weight` defaults to `0.0`: a miner's own stake does
+not change its payout, matching the observed chain behavior described in Issue
+#1. Setting a nonzero value turns on the linear overlay
+`factor_j = (1 - w) + w * n * stake_j / sum(stake)`. That overlay is a modeling
+choice for explicit ablation, not a claim about mainnet rewards. When all
+miners have equal stake (for example after a zero-stake floor), `w = 0.0` and
+`w = 1.0` give identical results.
+
 ## Consensus modes
 
 - `consensus = "weighted_median"` (default) is the Yuma-style approximation:

@@ -110,7 +110,8 @@ def compute_rewards(
         factor_j = (1 - w) + w * n * stake_j / sum(stake)
         gross_j  = normalize(consensus_j * factor_j)
 
-    `w = config.miner_stake_weight` (default 1.0). With equal miner stakes every
+    `w = config.miner_stake_weight` (default 0.0, stake-neutral; nonzero is an
+    explicit opt-in experiment). With equal miner stakes every
     factor is 1.0; with w = 0.0 miner stake is ignored. If all consensus weights
     are zero (or all effective weights are zero), gross rewards are all zero and
     no miner is paid.

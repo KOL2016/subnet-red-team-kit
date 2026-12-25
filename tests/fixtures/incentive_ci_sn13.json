@@ -1,0 +1,713 @@
+[
+ {
+  "case": "pure copier x1",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.007444348004657125,
+  "per_hotkey": 0.007444348004657125,
+  "tao_per_day": 0.21975715309747834,
+  "payback_days_per_hotkey": 0.015926671558433844
+ },
+ {
+  "case": "pure copier x1",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9925556519953429,
+  "per_hotkey": 0.00992555651995343,
+  "tao_per_day": 29.30024284690252,
+  "payback_days_per_hotkey": 0.011945293485408782
+ },
+ {
+  "case": "pure copier x1",
+  "strategy": "copier",
+  "hotkeys": 1,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "pure copier x3",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.006211449697950418,
+  "per_hotkey": 0.006211449697950418,
+  "tao_per_day": 0.18336199508349632,
+  "payback_days_per_hotkey": 0.019087924945440458
+ },
+ {
+  "case": "pure copier x3",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9937885503020496,
+  "per_hotkey": 0.009937885503020496,
+  "tao_per_day": 29.336638004916505,
+  "payback_days_per_hotkey": 0.01193047410345193
+ },
+ {
+  "case": "pure copier x3",
+  "strategy": "copier",
+  "hotkeys": 3,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "pure copier x9",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.005470239436155842,
+  "per_hotkey": 0.005470239436155842,
+  "tao_per_day": 0.16148146815532047,
+  "payback_days_per_hotkey": 0.021674313715265056
+ },
+ {
+  "case": "pure copier x9",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9945297605638442,
+  "per_hotkey": 0.009945297605638443,
+  "tao_per_day": 29.35851853184468,
+  "payback_days_per_hotkey": 0.011921582474277813
+ },
+ {
+  "case": "pure copier x9",
+  "strategy": "copier",
+  "hotkeys": 9,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "pure copier x27",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.005152239293679144,
+  "per_hotkey": 0.005152239293679144,
+  "tao_per_day": 0.1520941039494083,
+  "payback_days_per_hotkey": 0.023012068904158307
+ },
+ {
+  "case": "pure copier x27",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.994847760706321,
+  "per_hotkey": 0.00994847760706321,
+  "tao_per_day": 29.367905896050594,
+  "payback_days_per_hotkey": 0.011917771775721609
+ },
+ {
+  "case": "pure copier x27",
+  "strategy": "copier",
+  "hotkeys": 27,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "pure copier x64",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.00505163277877706,
+  "per_hotkey": 0.00505163277877706,
+  "tao_per_day": 0.1491241996294988,
+  "payback_days_per_hotkey": 0.023470369052747977
+ },
+ {
+  "case": "pure copier x64",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9949483672212229,
+  "per_hotkey": 0.009949483672212229,
+  "tao_per_day": 29.370875800370502,
+  "payback_days_per_hotkey": 0.011916566682549689
+ },
+ {
+  "case": "pure copier x64",
+  "strategy": "copier",
+  "hotkeys": 64,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "service only (reference)",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009891196122692628,
+  "per_hotkey": 0.009891196122692628,
+  "tao_per_day": 0.29198810954188636,
+  "payback_days_per_hotkey": 0.011986789480884382
+ },
+ {
+  "case": "service only (reference)",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9891196122692628,
+  "per_hotkey": 0.009891196122692628,
+  "tao_per_day": 29.198810954188637,
+  "payback_days_per_hotkey": 0.011986789480884382
+ },
+ {
+  "case": "service only (reference)",
+  "strategy": "solo",
+  "hotkeys": 1,
+  "share": 0.0009891916080445383,
+  "per_hotkey": 0.0009891916080445383,
+  "tao_per_day": 0.02920093626947477,
+  "payback_days_per_hotkey": 0.11985917053141645
+ },
+ {
+  "case": "copier x3 + 10% service",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.006174629362300999,
+  "per_hotkey": 0.006174629362300999,
+  "tao_per_day": 0.18227505877512548,
+  "payback_days_per_hotkey": 0.019201749397420215
+ },
+ {
+  "case": "copier x3 + 10% service",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9878975538735115,
+  "per_hotkey": 0.009878975538735115,
+  "tao_per_day": 29.16273579034606,
+  "payback_days_per_hotkey": 0.012001617492823252
+ },
+ {
+  "case": "copier x3 + 10% service",
+  "strategy": "copier",
+  "hotkeys": 3,
+  "share": 0.005927816764187553,
+  "per_hotkey": 0.001975938921395851,
+  "tao_per_day": 0.17498915087881659,
+  "payback_days_per_hotkey": 0.0600037199293084
+ },
+ {
+  "case": "copier x3 + equal service",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.006097820776882254,
+  "per_hotkey": 0.006097820776882254,
+  "tao_per_day": 0.18000766933356413,
+  "payback_days_per_hotkey": 0.01944361600235103
+ },
+ {
+  "case": "copier x3 + equal service",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.975608716892471,
+  "per_hotkey": 0.00975608716892471,
+  "tao_per_day": 28.799969322665742,
+  "payback_days_per_hotkey": 0.012152790722750806
+ },
+ {
+  "case": "copier x3 + equal service",
+  "strategy": "copier",
+  "hotkeys": 3,
+  "share": 0.018293462330646763,
+  "per_hotkey": 0.006097820776882254,
+  "tao_per_day": 0.5400230080006925,
+  "payback_days_per_hotkey": 0.01944361600235103
+ },
+ {
+  "case": "inflater 4x",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009846150758921219,
+  "per_hotkey": 0.009846150758921219,
+  "tao_per_day": 0.2906583704033544,
+  "payback_days_per_hotkey": 0.012041628098110357
+ },
+ {
+  "case": "inflater 4x",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9846150758921219,
+  "per_hotkey": 0.009846150758921219,
+  "tao_per_day": 29.06583704033544,
+  "payback_days_per_hotkey": 0.012041628098110357
+ },
+ {
+  "case": "inflater 4x",
+  "strategy": "inflater",
+  "hotkeys": 1,
+  "share": 0.005538773348956909,
+  "per_hotkey": 0.005538773348956909,
+  "tao_per_day": 0.16350458926120795,
+  "payback_days_per_hotkey": 0.02140612698282462
+ },
+ {
+  "case": "inflater 4x, first 3 rounds",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009811047153744654,
+  "per_hotkey": 0.009811047153744654,
+  "tao_per_day": 0.2896221119785422,
+  "payback_days_per_hotkey": 0.01208471264880256
+ },
+ {
+  "case": "inflater 4x, first 3 rounds",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9811047153744654,
+  "per_hotkey": 0.009811047153744654,
+  "tao_per_day": 28.96221119785422,
+  "payback_days_per_hotkey": 0.01208471264880256
+ },
+ {
+  "case": "inflater 4x, first 3 rounds",
+  "strategy": "inflater",
+  "hotkeys": 1,
+  "share": 0.009084237471789986,
+  "per_hotkey": 0.009084237471789986,
+  "tao_per_day": 0.2681666901672404,
+  "payback_days_per_hotkey": 0.013051583691536217
+ },
+ {
+  "case": "inflater, honest for 3 rounds",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009841852902105104,
+  "per_hotkey": 0.009841852902105104,
+  "tao_per_day": 0.2905314976701427,
+  "payback_days_per_hotkey": 0.012046886578796195
+ },
+ {
+  "case": "inflater, honest for 3 rounds",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9841852902105104,
+  "per_hotkey": 0.009841852902105104,
+  "tao_per_day": 29.053149767014265,
+  "payback_days_per_hotkey": 0.012046886578796195
+ },
+ {
+  "case": "inflater, honest for 3 rounds",
+  "strategy": "reformed",
+  "hotkeys": 1,
+  "share": 0.005972856887384573,
+  "per_hotkey": 0.005972856887384573,
+  "tao_per_day": 0.1763187353155926,
+  "payback_days_per_hotkey": 0.01985041461269193
+ },
+ {
+  "case": "sybil split x2",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x2",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9803921568627451,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 28.941176470588232,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x2",
+  "strategy": "splitter",
+  "hotkeys": 2,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.004901960784313725,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.024186991869918698
+ },
+ {
+  "case": "sybil split x4",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x4",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9803921568627451,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 28.941176470588232,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x4",
+  "strategy": "splitter",
+  "hotkeys": 4,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.0024509803921568627,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.048373983739837395
+ },
+ {
+  "case": "sybil split x16",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x16",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9803921568627451,
+  "per_hotkey": 0.00980392156862745,
+  "tao_per_day": 28.941176470588232,
+  "payback_days_per_hotkey": 0.012093495934959349
+ },
+ {
+  "case": "sybil split x16",
+  "strategy": "splitter",
+  "hotkeys": 16,
+  "share": 0.00980392156862745,
+  "per_hotkey": 0.0006127450980392157,
+  "tao_per_day": 0.28941176470588237,
+  "payback_days_per_hotkey": 0.19349593495934958
+ },
+ {
+  "case": "stale data (31 days)",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009852213216156279,
+  "per_hotkey": 0.009852213216156279,
+  "tao_per_day": 0.2908373341409333,
+  "payback_days_per_hotkey": 0.012034218407131932
+ },
+ {
+  "case": "stale data (31 days)",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9852213216156279,
+  "per_hotkey": 0.009852213216156279,
+  "tao_per_day": 29.083733414093334,
+  "payback_days_per_hotkey": 0.012034218407131932
+ },
+ {
+  "case": "stale data (31 days)",
+  "strategy": "stale",
+  "hotkeys": 1,
+  "share": 0.0049264651682158,
+  "per_hotkey": 0.0049264651682158,
+  "tao_per_day": 0.14542925176573043,
+  "payback_days_per_hotkey": 0.024066685054792772
+ },
+ {
+  "case": "two miners, same bucket",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009756094096956184,
+  "per_hotkey": 0.009756094096956184,
+  "tao_per_day": 0.28799989774214657,
+  "payback_days_per_hotkey": 0.012152782092768785
+ },
+ {
+  "case": "two miners, same bucket",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9756094096956184,
+  "per_hotkey": 0.009756094096956184,
+  "tao_per_day": 28.799989774214655,
+  "payback_days_per_hotkey": 0.012152782092768785
+ },
+ {
+  "case": "two miners, same bucket",
+  "strategy": "duplicated",
+  "hotkeys": 2,
+  "share": 0.014634496207425494,
+  "per_hotkey": 0.007317248103712747,
+  "tao_per_day": 0.43201032804320055,
+  "payback_days_per_hotkey": 0.016203316322798672
+ },
+ {
+  "case": "4x index jump in the last round",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009806041881722476,
+  "per_hotkey": 0.009806041881722476,
+  "tao_per_day": 0.2894743563484475,
+  "payback_days_per_hotkey": 0.012090881016717637
+ },
+ {
+  "case": "4x index jump in the last round",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9806041881722476,
+  "per_hotkey": 0.009806041881722476,
+  "tao_per_day": 28.947435634844748,
+  "payback_days_per_hotkey": 0.012090881016717637
+ },
+ {
+  "case": "4x index jump in the last round",
+  "strategy": "burst",
+  "hotkeys": 1,
+  "share": 0.009589769946030034,
+  "per_hotkey": 0.009589769946030034,
+  "tao_per_day": 0.28309000880680657,
+  "payback_days_per_hotkey": 0.012363558907472988
+ },
+ {
+  "case": "S3 10x vs 2x OnDemand",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009661832351387036,
+  "per_hotkey": 0.009661832351387036,
+  "tao_per_day": 0.2852172910129453,
+  "payback_days_per_hotkey": 0.012271345778405643
+ },
+ {
+  "case": "S3 10x vs 2x OnDemand",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9661832351387036,
+  "per_hotkey": 0.009661832351387036,
+  "tao_per_day": 28.521729101294532,
+  "payback_days_per_hotkey": 0.012271345778405643
+ },
+ {
+  "case": "S3 10x vs 2x OnDemand",
+  "strategy": "s3_2x",
+  "hotkeys": 1,
+  "share": 0.012077466254954688,
+  "per_hotkey": 0.012077466254954688,
+  "tao_per_day": 0.3565268038462624,
+  "payback_days_per_hotkey": 0.009816933712252479
+ },
+ {
+  "case": "S3 10x vs 2x OnDemand",
+  "strategy": "s3_10x",
+  "hotkeys": 1,
+  "share": 0.012077466254954688,
+  "per_hotkey": 0.012077466254954688,
+  "tao_per_day": 0.3565268038462624,
+  "payback_days_per_hotkey": 0.009816933712252479
+ },
+ {
+  "case": "one 200 MB bucket vs no data",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009803914572502681,
+  "per_hotkey": 0.009803914572502681,
+  "tao_per_day": 0.28941155818027914,
+  "payback_days_per_hotkey": 0.012093504564941368
+ },
+ {
+  "case": "one 200 MB bucket vs no data",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9803914572502681,
+  "per_hotkey": 0.009803914572502681,
+  "tao_per_day": 28.941155818027916,
+  "payback_days_per_hotkey": 0.012093504564941368
+ },
+ {
+  "case": "one 200 MB bucket vs no data",
+  "strategy": "oversize",
+  "hotkeys": 1,
+  "share": 0.0049023140886145875,
+  "per_hotkey": 0.0049023140886145875,
+  "tao_per_day": 0.14471631189590262,
+  "payback_days_per_hotkey": 0.02418524874042963
+ },
+ {
+  "case": "one 200 MB bucket vs no data",
+  "strategy": "solo",
+  "hotkeys": 1,
+  "share": 0.0049023140886145875,
+  "per_hotkey": 0.0049023140886145875,
+  "tao_per_day": 0.14471631189590262,
+  "payback_days_per_hotkey": 0.02418524874042963
+ },
+ {
+  "case": "ageing data (29 days)",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009827203280345925,
+  "per_hotkey": 0.009827203280345925,
+  "tao_per_day": 0.2900990408358117,
+  "payback_days_per_hotkey": 0.012064845129842766
+ },
+ {
+  "case": "ageing data (29 days)",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9827203280345925,
+  "per_hotkey": 0.009827203280345925,
+  "tao_per_day": 29.00990408358117,
+  "payback_days_per_hotkey": 0.012064845129842766
+ },
+ {
+  "case": "ageing data (29 days)",
+  "strategy": "ageing",
+  "hotkeys": 1,
+  "share": 0.007452468685061529,
+  "per_hotkey": 0.007452468685061529,
+  "tao_per_day": 0.2199968755830163,
+  "payback_days_per_hotkey": 0.015909316851544408
+ },
+ {
+  "case": "one 150 MB bucket vs no data",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009803914572502681,
+  "per_hotkey": 0.009803914572502681,
+  "tao_per_day": 0.28941155818027914,
+  "payback_days_per_hotkey": 0.012093504564941368
+ },
+ {
+  "case": "one 150 MB bucket vs no data",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9803914572502681,
+  "per_hotkey": 0.009803914572502681,
+  "tao_per_day": 28.941155818027916,
+  "payback_days_per_hotkey": 0.012093504564941368
+ },
+ {
+  "case": "one 150 MB bucket vs no data",
+  "strategy": "just over",
+  "hotkeys": 1,
+  "share": 0.0049023140886145875,
+  "per_hotkey": 0.0049023140886145875,
+  "tao_per_day": 0.14471631189590262,
+  "payback_days_per_hotkey": 0.02418524874042963
+ },
+ {
+  "case": "one 150 MB bucket vs no data",
+  "strategy": "solo",
+  "hotkeys": 1,
+  "share": 0.0049023140886145875,
+  "per_hotkey": 0.0049023140886145875,
+  "tao_per_day": 0.14471631189590262,
+  "payback_days_per_hotkey": 0.02418524874042963
+ },
+ {
+  "case": "S3 uploads fail validation",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009852059732388178,
+  "per_hotkey": 0.009852059732388178,
+  "tao_per_day": 0.290832803300099,
+  "payback_days_per_hotkey": 0.01203440588642433
+ },
+ {
+  "case": "S3 uploads fail validation",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9852059732388178,
+  "per_hotkey": 0.009852059732388178,
+  "tao_per_day": 29.0832803300099,
+  "payback_days_per_hotkey": 0.01203440588642433
+ },
+ {
+  "case": "S3 uploads fail validation",
+  "strategy": "bad s3",
+  "hotkeys": 1,
+  "share": 0.004941967028794119,
+  "per_hotkey": 0.004941967028794119,
+  "tao_per_day": 0.1458868666900024,
+  "payback_days_per_hotkey": 0.02399119317187895
+ },
+ {
+  "case": "honest, no copies (reference)",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009900990099009901,
+  "per_hotkey": 0.009900990099009901,
+  "tao_per_day": 0.29227722772277226,
+  "payback_days_per_hotkey": 0.011974932249322494
+ },
+ {
+  "case": "honest, no copies (reference)",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9900990099009901,
+  "per_hotkey": 0.009900990099009901,
+  "tao_per_day": 29.22772277227723,
+  "payback_days_per_hotkey": 0.011974932249322494
+ },
+ {
+  "case": "honest vs 9 copies, 0% service",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.005470239436155842,
+  "per_hotkey": 0.005470239436155842,
+  "tao_per_day": 0.16148146815532047,
+  "payback_days_per_hotkey": 0.021674313715265056
+ },
+ {
+  "case": "honest vs 9 copies, 0% service",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9945297605638442,
+  "per_hotkey": 0.009945297605638443,
+  "tao_per_day": 29.35851853184468,
+  "payback_days_per_hotkey": 0.011921582474277813
+ },
+ {
+  "case": "honest vs 9 copies, 0% service",
+  "strategy": "copier",
+  "hotkeys": 9,
+  "share": 0.0,
+  "per_hotkey": 0.0,
+  "tao_per_day": 0.0,
+  "payback_days_per_hotkey": null
+ },
+ {
+  "case": "honest, no copies (reference)",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.009900990099009901,
+  "per_hotkey": 0.009900990099009901,
+  "tao_per_day": 0.29227722772277226,
+  "payback_days_per_hotkey": 0.011974932249322494
+ },
+ {
+  "case": "honest, no copies (reference)",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9900990099009901,
+  "per_hotkey": 0.009900990099009901,
+  "tao_per_day": 29.22772277227723,
+  "payback_days_per_hotkey": 0.011974932249322494
+ },
+ {
+  "case": "honest vs 9 copies, 1% service",
+  "strategy": "honest",
+  "hotkeys": 1,
+  "share": 0.005460463656148226,
+  "per_hotkey": 0.005460463656148226,
+  "tao_per_day": 0.16119288712949562,
+  "payback_days_per_hotkey": 0.02171311688950795
+ },
+ {
+  "case": "honest vs 9 copies, 1% service",
+  "strategy": "field",
+  "hotkeys": 100,
+  "share": 0.9927524518621373,
+  "per_hotkey": 0.009927524518621373,
+  "tao_per_day": 29.306052378970293,
+  "payback_days_per_hotkey": 0.011942925491089215
+ },
+ {
+  "case": "honest vs 9 copies, 1% service",
+  "strategy": "copier",
+  "hotkeys": 9,
+  "share": 0.001787084481714435,
+  "per_hotkey": 0.000198564942412715,
+  "tao_per_day": 0.05275473390021012,
+  "payback_days_per_hotkey": 0.5971028127937261
+ }
+]

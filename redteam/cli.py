@@ -11,6 +11,11 @@ from pathlib import Path
 from . import __version__
 from .attacks import ROLE_LABELS
 from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, from_dict, load_config
+from .incentive_ci import (
+    IncentiveCIError,
+    derive_measured_overrides,
+    is_incentive_ci_payload,
+)
 from .sensitivity import render_markdown, run_sensitivity
 from .gate import (
     GATE_PRESETS,
@@ -180,6 +185,12 @@ def _load_measured_overrides(path: str | Path) -> dict[str, dict[str, float]]:
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ConfigError(f"failed to parse measured parameters {source}: {exc}") from exc
 
+    if is_incentive_ci_payload(raw):
+        try:
+            return derive_measured_overrides(raw).overrides
+        except IncentiveCIError as exc:
+            raise ConfigError(f"invalid Incentive CI JSON: {exc}") from exc
+
     if isinstance(raw, dict) and "attacks" in raw:
         raw = raw["attacks"]
     mapping: dict[str, dict[str, float]] = {}
@@ -213,6 +224,59 @@ def _load_measured_overrides(path: str | Path) -> dict[str, dict[str, float]]:
         if cleaned_values:
             cleaned[attack_type] = cleaned_values
     return cleaned
+
+
+def _parse_strategy_map(items: list[str]) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    for item in items:
+        if "=" not in item:
+            raise ConfigError("--map entries must use STRATEGY=ATTACK")
+        strategy, attack = (part.strip() for part in item.split("=", 1))
+        if not strategy or not attack:
+            raise ConfigError("--map entries must use STRATEGY=ATTACK")
+        mapping[strategy] = attack
+    return mapping
+
+
+def cmd_convert_incentive_ci(args: argparse.Namespace) -> int:
+    try:
+        source = Path(args.input)
+        raw = json.loads(source.read_text(encoding="utf-8"))
+        strategy_map = _parse_strategy_map(args.map)
+        result = derive_measured_overrides(raw, strategy_map=strategy_map)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, IncentiveCIError, ConfigError) as exc:
+        print(f"incentive-ci conversion error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            json.dumps(result.overrides, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        summary = {
+            "input": str(source),
+            "schema": result.schema,
+            "out": str(out),
+            "overrides": result.overrides,
+            "selected": [
+                {
+                    "attack": item.attack,
+                    "strategy": item.strategy,
+                    "case": item.case,
+                    "ratio": round(item.ratio, 9),
+                    "per_hotkey": item.per_hotkey,
+                    "field_per_hotkey": item.field_per_hotkey,
+                }
+                for item in result.selected
+            ],
+            "unmapped_strategies": list(result.unmapped_strategies),
+        }
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+    else:
+        print(json.dumps(result.overrides, indent=2, sort_keys=True))
+    return 0
 
 
 def cmd_calibrate(args: argparse.Namespace) -> int:
@@ -392,6 +456,21 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     calibrate.set_defaults(func=cmd_calibrate)
+
+    convert_ci = sub.add_parser(
+        "convert-incentive-ci",
+        help="convert Incentive CI run JSON into measured attack overrides",
+    )
+    convert_ci.add_argument("--input", required=True, help="Incentive CI JSON (list or wrapped rows)")
+    convert_ci.add_argument("--out", default=None, help="write measured overrides JSON here")
+    convert_ci.add_argument(
+        "--map",
+        action="append",
+        default=[],
+        metavar="STRATEGY=ATTACK",
+        help="override or add a strategy-to-attack mapping (repeatable)",
+    )
+    convert_ci.set_defaults(func=cmd_convert_incentive_ci)
 
     sensitivity = sub.add_parser(
         "sensitivity",

@@ -195,6 +195,7 @@ class SimulatorTests(unittest.TestCase):
             name="skewed-miner-stake",
             num_miners=6,
             num_validators=3,
+            miner_stake_weight=1.0,
             miner_stakes=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
             attacks=(AttackSpec("lazy", 1, 0.5),),
         )
@@ -202,6 +203,7 @@ class SimulatorTests(unittest.TestCase):
             name="equal-miner-stake",
             num_miners=6,
             num_validators=3,
+            miner_stake_weight=1.0,
             miner_stakes=(1.0,) * 6,
             attacks=(AttackSpec("lazy", 1, 0.5),),
         )
@@ -213,6 +215,31 @@ class SimulatorTests(unittest.TestCase):
             places=6,
         )
         self.assertEqual(skewed.miner_stake_weight, 1.0)
+
+    def test_default_miner_stake_weight_is_stake_neutral(self) -> None:
+        self.assertEqual(self.config.miner_stake_weight, 0.0)
+        self.assertEqual(SubnetConfig().miner_stake_weight, 0.0)
+
+        skewed = SubnetConfig(
+            name="default-skewed",
+            num_miners=6,
+            num_validators=3,
+            miner_stakes=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        equal = SubnetConfig(
+            name="default-equal",
+            num_miners=6,
+            num_validators=3,
+            miner_stakes=(1.0,) * 6,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        skewed_run = run_simulation(skewed, rounds=6, seed=1)
+        equal_run = run_simulation(equal, rounds=6, seed=1)
+        self.assertEqual(
+            skewed_run.summary["attacker_reward_share"]["mean"],
+            equal_run.summary["attacker_reward_share"]["mean"],
+        )
 
     def test_miner_stake_weight_zero_ignores_miner_stakes(self) -> None:
         config_a = SubnetConfig(
