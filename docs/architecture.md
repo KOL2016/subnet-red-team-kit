@@ -149,7 +149,9 @@ The code is intentionally small. The easiest extensions are:
 - Interaction tests: all seven scenarios present, combined scenarios keep the
   attacker count at 12, verdicts stay in the legal set, Markdown contains the
   tables and method, and the matrix is deterministic.
-- Action and CI smoke tests: the preset list, the gate, the interaction matrix,
-  and the composite action with `preset: permissive`.
+- Action and CI smoke tests: the preset list, a negative smoke check that the
+  corrected demo fails stock `permissive` with exit 1, an override-based green
+  path, the interaction matrix, and the composite action with `preset: permissive`
+  and explicit share/ROI overrides.
 
 The CI workflow runs the suite on Python 3.11 and 3.12, then performs a short CLI smoke run.

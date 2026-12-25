@@ -28,7 +28,14 @@ jobs:
       - name: Gate preset smoke
         run: |
           python scripts/check_gate.py --list-presets
+          set +e
           python scripts/check_gate.py reports/ci/result.json --preset permissive
+          rc=$?
+          set -e
+          test "$rc" -eq 1
+          # Explicit threshold overrides exercise the green path for CI plumbing.
+          python scripts/check_gate.py reports/ci/result.json --preset permissive \
+            --max-attacker-share 0.50 --max-attack-roi 8.0
       - name: Interaction matrix smoke
         run: |
           python scripts/run_interactions.py --config examples/subnet_a.toml --out reports/interactions --rounds 30
@@ -50,6 +57,10 @@ jobs:
           config: examples/subnet_a.toml
           out: reports/action-smoke
           preset: permissive
+          # The corrected demo exceeds permissive's default share/ROI bar;
+          # overrides keep this job focused on action plumbing, not a green badge.
+          max-attacker-share: "0.50"
+          max-attack-roi: "8.0"
       - name: Assert outputs
         run: |
           test -f reports/action-smoke/result.json
