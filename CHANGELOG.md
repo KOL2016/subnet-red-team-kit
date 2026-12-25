@@ -98,8 +98,9 @@ stake-dependent number).
   overrides narrow the gap; they do not close it.
 - No real Incentive CI output has yet been converted to the `--measured` JSON
   shape; only the three documented shapes and synthetic values are tested.
-- GitHub push, public Issue reply, release tag, and Pages update are pending
-  repository authentication at the time this entry was written.
+- Drafting happened before repository authentication was available; the commit,
+  public Issue reply, release tag, and Pages update were published afterward on
+  2026-12-25.
 
 ## 0.3.0 — 2026-12-24
 

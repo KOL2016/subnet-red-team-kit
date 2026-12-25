@@ -85,9 +85,9 @@ python -m redteam sensitivity --config examples/subnet_a.toml --out docs/reports
 ```
 
 Status as of 2026-12-25: code fixes, tests, docs, and regenerated numbers are
-complete in the local working copy. The public Issue reply, GitHub push, and
-v0.3.1 release are pending repository authentication; this file will be updated
-with their links once published.
+published on `master` (commit `c027cb6`). The public reply on
+[Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1) and the
+`v0.3.1` release are the public response to this trial.
 
 ## Other conversations (not submission evidence)
 
