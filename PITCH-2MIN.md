@@ -42,12 +42,12 @@ This is the demo run. The report shows attacker reward share, capture ratio, det
 
 ## 1:15–1:50 — Why it is credible
 
-**SCREEN:** Show the gate verdict switching from `permissive` PASS to `strict` FAIL. Cut to `docs/interactions.md` and the CI run page.
+**SCREEN:** Show the gate verdict for the corrected demo: `permissive` FAIL (2/4: attacker share and ROI) and `strict` FAIL (4/4). Cut to `docs/interactions.md` and the CI run page.
 
 **SAY:**
-The same result feeds a CI gate. Three presets: permissive, balanced, strict. The demo passes permissive and fails strict, by design. The gate is one module shared by the CLI, the GitHub Action, and the report, so the policy cannot drift.
+The same result feeds a CI gate. Three presets: permissive, balanced, strict. On the corrected demo the gate fails permissive on attacker share and ROI, and fails strict on all four checks. The old model only passed permissive because it under-counted attacker capture; the point is a repeatable verdict, not a green badge. The gate is one module shared by the CLI, the GitHub Action, and the report, so the policy cannot drift.
 
-A combined-attack lab tests whether roles reinforce each other. On the demo, Sybil plus colluder is super-additive by 0.03 percentage points per attacker. Plagiarist plus spammer is additive. The repo has 39 tests, green on Python 3.11 and 3.12.
+A combined-attack lab tests whether roles reinforce each other. On the corrected demo, Sybil plus colluder is super-additive by 1.81 percentage points per attacker, and plagiarist plus spammer by 1.24 points. The repo has 72 tests, all offline, after fixing six model defects found by an external trial. We also report cross-seed ranges and a sensitivity sweep.
 
 ---
 
@@ -58,13 +58,13 @@ A combined-attack lab tests whether roles reinforce each other. On the demo, Syb
 **SAY:**
 The first users are subnet teams before launch. Then validators and auditors who need a reproducible attack suite. Then accelerators comparing teams.
 
-The CLI and report stay MIT-licensed. A planned team workspace adds hosted runs, policy packs, and commit-to-commit comparison. v0.2 is live now. v0.3 adds run history and side-by-side design comparison.
+The CLI and report stay MIT-licensed. A planned team workspace adds hosted runs, policy packs, and commit-to-commit comparison. v0.3.1 is live now; it adds measured attack inputs, cross-seed ranges, and a sensitivity sweep. v0.4 adds run history and side-by-side comparison.
 
 ---
 
 ## 2:15–2:35 — Close
 
-**SCREEN:** End card with the repo URL, the v0.2.0 release link, and the demo site. Hold for five seconds.
+**SCREEN:** End card with the repo URL, the releases link (v0.3.1), and the demo site. Hold for five seconds.
 
 **SAY:**
 The model is an approximation, not a chain replica. Every limit is documented. But it makes one thing cheap: testing whether your incentive design pays the people you want, before you pay for testnet.
@@ -87,13 +87,13 @@ No wallet. No testnet TAO. No WSL. No chain connection. The core is zero-depende
 
 This is the demo run. The report shows attacker reward share, capture ratio, detection rate, false positives, Gini, and attack ROI.
 
-The same result feeds a CI gate. Three presets: permissive, balanced, strict. The demo passes permissive and fails strict, by design. The gate is one module shared by the CLI, the GitHub Action, and the report, so the policy cannot drift.
+The same result feeds a CI gate. Three presets: permissive, balanced, strict. On the corrected demo the gate fails permissive on attacker share and ROI, and fails strict on all four checks. The old model only passed permissive because it under-counted attacker capture; the point is a repeatable verdict, not a green badge. The gate is one module shared by the CLI, the GitHub Action, and the report, so the policy cannot drift.
 
-A combined-attack lab tests whether roles reinforce each other. On the demo, Sybil plus colluder is super-additive by 0.03 percentage points per attacker. Plagiarist plus spammer is additive. The repo has 39 tests, green on Python 3.11 and 3.12.
+A combined-attack lab tests whether roles reinforce each other. On the corrected demo, Sybil plus colluder is super-additive by 1.81 percentage points per attacker, and plagiarist plus spammer by 1.24 points. The repo has 72 tests, all offline, after fixing six model defects found by an external trial. We also report cross-seed ranges and a sensitivity sweep.
 
 The first users are subnet teams before launch. Then validators and auditors who need a reproducible attack suite. Then accelerators comparing teams.
 
-The CLI and report stay MIT-licensed. A planned team workspace adds hosted runs, policy packs, and commit-to-commit comparison. v0.2 is live now. v0.3 adds run history and side-by-side design comparison.
+The CLI and report stay MIT-licensed. A planned team workspace adds hosted runs, policy packs, and commit-to-commit comparison. v0.3.1 is live now; it adds measured attack inputs, cross-seed ranges, and a sensitivity sweep. v0.4 adds run history and side-by-side comparison.
 
 The model is an approximation, not a chain replica. Every limit is documented. But it makes one thing cheap: testing whether your incentive design pays the people you want, before you pay for testnet.
 

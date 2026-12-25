@@ -252,9 +252,11 @@ def _render_highlights(
             f"{_pct(reward)} of subnet rewards, {ratio:.2f}x its stake share."
         )
     roi_text = (
-        "above break-even: the modeled attack pays after registration cost."
-        if roi > 1.0
-        else "at or below break-even: the modeled attack does not pay after registration cost."
+        "above break-even: cumulative gross attacker reward exceeds the one-time "
+        "registration cost (ROI 0 is break-even; 1.0 is 100% return)."
+        if roi > 0.0
+        else "at or below break-even: cumulative gross attacker reward does not "
+        "exceed the one-time registration cost (ROI 0 is break-even; negative is a loss)."
     )
     bullets.append(f"Attack ROI is <b>{roi:.3f}x</b>, {roi_text}")
     return (
@@ -296,15 +298,31 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
         role: float(stats.get("final_reward_share_of_subnet", 0.0))
         for role, stats in per_attack.items()
     }
+    seed_count = int(summary.get("seed_count", 1))
+    ci_scope = str(summary.get("ci_scope", "round-to-round"))
+    ci_label = "round-to-round" if ci_scope == "round-to-round" else "cross-seed"
+    mean_note = "mean across rounds" if seed_count == 1 else f"mean across {seed_count} seeds"
+    payout_status = summary.get("payout_status", "paid")
+    payout_banner = (
+        '<div class="verdict fail"><div class="verdict-label">Payout</div>'
+        '<div class="verdict-title">nobody paid</div>'
+        '<div class="verdict-detail">All miner consensus weights were zero in every round; '
+        "gross rewards are zero and attackers bear their registration cost.</div></div>"
+        if payout_status == "nobody paid"
+        else ""
+    )
 
     rows = []
     for role, stats in sorted(per_attack.items(), key=lambda kv: kv[1].get("uids", 0), reverse=True):
+        mean_detection = float(
+            stats.get("mean_detection_rate", stats.get("final_detection_rate", 0.0))
+        )
         rows.append(
             "<tr>"
             f"<td>{html.escape(role)}</td>"
             f"<td>{int(stats.get('uids', 0))}</td>"
             f"<td>{_pct(float(stats.get('final_reward_share_of_subnet', 0.0)))}</td>"
-            f"<td>{_pct(float(stats.get('final_detection_rate', 0.0)))}</td>"
+            f"<td>{_pct(mean_detection)}</td>"
             "</tr>"
         )
     table_rows = "".join(rows) or '<tr><td colspan="4">No attackers configured.</td></tr>'
@@ -315,7 +333,13 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
         if k not in ("attacks", "miner_stakes", "validator_stakes")
     )
     attack_config_rows = "".join(
-        f"<tr><td>{html.escape(str(a.get('type')))}</td><td>{html.escape(str(a.get('count')))}</td><td>{html.escape(str(a.get('strength')))}</td></tr>"
+        "<tr>"
+        f"<td>{html.escape(str(a.get('type')))}</td>"
+        f"<td>{html.escape(str(a.get('count')))}</td>"
+        f"<td>{html.escape(str(a.get('strength')))}</td>"
+        f"<td>{html.escape(str(a.get('quality_multiplier', 'default')))}</td>"
+        f"<td>{html.escape(str(a.get('detectability', 'default')))}</td>"
+        "</tr>"
         for a in config.get("attacks", [])
     )
     stake_source = config.get("stake_source")
@@ -408,20 +432,22 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
     <div class="eyebrow">Subnet Red Team Kit · Track 2</div>
     <h1>{html.escape(str(config.get('name', 'Subnet report')))}</h1>
     <p>Local adversarial simulation of a Bittensor-style subnet incentive mechanism. This report is a model, not a chain-exact replica.</p>
-    <p class="small">Seed {html.escape(str(config.get('seed', '')))} · {html.escape(str(config.get('rounds', '')))} rounds · {html.escape(str(len(miners)))} miners · {html.escape(str(len(result.get('validators', []))))} validators</p>
+    <p class="small">Seed {html.escape(str(config.get('seed', '')))} · {html.escape(str(config.get('rounds', '')))} rounds · {html.escape(str(len(miners)))} miners · {html.escape(str(len(result.get('validators', []))))} validators · {seed_count} seed(s)</p>
+    <p class="small">Uncertainty scope: <b>{html.escape(ci_label)}</b> — {html.escape(str(summary.get('ci_method', '')))}</p>
   </header>
 
   {_render_gate(gate)}
+  {payout_banner}
 
   <section class="grid">
-    {_summary_card("Attacker reward share", _pct(attacker_share), "mean across rounds")}
-    {_summary_card("Honest reward share", _pct(honest_share), "mean across rounds")}
+    {_summary_card("Attacker reward share", _pct(attacker_share), mean_note)}
+    {_summary_card("Honest reward share", _pct(honest_share), mean_note)}
     {_summary_card("Capture ratio", f"{capture:.3f}×", "attacker reward share / attacker UID share")}
     {_summary_card("Gini", _num(gini_value), "reward inequality across miners")}
     {_summary_card("Detection rate", _pct(detection), "detected attackers / all attackers")}
     {_summary_card("False positive rate", _pct(false_positive), "detected honest / all honest")}
-    {_summary_card("Consensus deviation", _num(deviation), "stake-weighted mean absolute deviation")}
-    {_summary_card("Attack ROI", f"{roi:.3f}×", "net attacker reward / registration cost")}
+    {_summary_card("Consensus deviation", _num(deviation), "validator-stake-weighted mean absolute deviation")}
+    {_summary_card("Attack ROI", f"{roi:.3f}×", "cumulative net attacker reward / one-time registration cost; 0 = break-even")}
   </section>
 
   <h2>What stands out</h2>
@@ -430,8 +456,8 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
   <h2>How to read this</h2>
   <div class="panel">
     <p><b>Capture ratio.</b> Attacker reward share divided by attacker UID share. Below 1.0 means attackers are under-rewarded per UID; above 1.0 means they are over-rewarded.</p>
-    <p><b>Attack ROI.</b> Net attacker reward after the modeled registration cost, divided by that cost. Above 1.0 means the attack pays for itself in this model.</p>
-    <p><b>Detection rate.</b> Share of attacker UIDs the detector flags. Higher is better, but a detector that only catches lazy miners can still miss collusion.</p>
+    <p><b>Attack ROI.</b> (Cumulative gross attacker reward − one-time registration cost) / one-time registration cost. 0 is break-even, 1.0 means 100% return, and values can be negative. Registration cost is amortized over the configured horizon so the mean per-round ROI equals the horizon ROI.</p>
+    <p><b>Detection rate.</b> Share of attacker UIDs the detector flags. Per-role detection in the table below is averaged over all rounds, not just the final round.</p>
   </div>
 
   <h2>Attack surface</h2>
@@ -447,7 +473,7 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
   <div class="panel">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Role</th><th>UIDs</th><th>Final subnet reward share</th><th>Final detection rate</th></tr></thead>
+        <thead><tr><th>Role</th><th>UIDs</th><th>Final subnet reward share</th><th>Mean detection rate (all rounds)</th></tr></thead>
         <tbody>{table_rows}</tbody>
       </table>
     </div>
@@ -468,17 +494,17 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
     <h3>Attacks</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Type</th><th>Count</th><th>Strength</th></tr></thead>
-        <tbody>{attack_config_rows or '<tr><td colspan="3">None</td></tr>'}</tbody>
+        <thead><tr><th>Type</th><th>Count</th><th>Strength</th><th>Quality multiplier</th><th>Detectability</th></tr></thead>
+        <tbody>{attack_config_rows or '<tr><td colspan="5">None</td></tr>'}</tbody>
       </table>
     </div>
   </div>
 
   <h2>Method and limits</h2>
   <div class="panel">
-    <p><b>Pipeline.</b> Build a population, score it through validator rows, take a stake-weighted median, clip excess weight, normalize rewards, and aggregate round metrics with bootstrap confidence intervals.</p>
-    <p><b>What is modeled.</b> UID limits, validator stake, tempo-like rounds, immunity, registration cost, alpha emissions as reward shares, and a Yuma-style consensus approximation.</p>
-    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, and live metagraph dynamics. Quality is a scalar; detection is exogenous and probabilistic.</p>
+    <p><b>Pipeline.</b> Build a population, score it through validator rows, normalize each row, take a validator-stake-weighted median, clip excess weight, apply the miner stake overlay, normalize rewards, and aggregate metrics. {html.escape(str(summary.get('ci_method', '')))} is used for the 95% interval.</p>
+    <p><b>What is modeled.</b> UID limits, validator stake (consensus weights), miner stake (configurable emission overlay, default weight 1.0), tempo-like rounds, immunity, one-time registration cost amortized over the horizon, alpha emissions as reward shares, and a Yuma-style consensus approximation. Per-attack quality multipliers and detectabilities can be overridden from measured values; <code>strength</code> scales detection probability from 0.5× to 1.0× and does not alter quality.</p>
+    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, live metagraph dynamics, smart-contract correctness, invariants, or backdoors. Economic gate results are not a correctness or security audit. Quality is a scalar; detection is exogenous and probabilistic.</p>
     <p><b>Use.</b> Compare designs and catch regressions. Do not treat these numbers as a guarantee of mainnet behavior.</p>
   </div>
 

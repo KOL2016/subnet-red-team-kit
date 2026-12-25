@@ -51,9 +51,16 @@ Track 2 asks for developer tools and infrastructure. This is testing infrastruct
 - **Combined-attack lab.** A fixed 12-attacker matrix tests whether two roles
   reinforce each other, not just whether each role pays on its own.
 - **Deterministic and auditable.** One seed and one config produce the same `result.json`. A judge or auditor can reproduce every number.
+- **Measured-input bridge.** Per-attack `quality_multiplier` and
+  `detectability` can be overridden, and `redteam calibrate --measured FILE`
+  imports values measured by an external scoring harness such as Incentive CI.
+- **Cross-seed uncertainty.** `redteam run --seeds N` reports the cross-seed
+  range instead of pretending a round-to-round bootstrap is design uncertainty.
+- **Sensitivity sweep.** One command varies registration cost, detector
+  sensitivity, attacker share, and colluding-validator fraction one at a time.
 - **Zero-dependency core.** The simulator runs on a clean Python install, which matters for reviewers who do not want to set up a Bittensor environment. The optional exporter is the only component that imports the official SDK.
 
-The model is a transparent approximation, not a bit-exact replica of mainnet consensus. The README and `docs/architecture.md` state exactly what is and is not modeled.
+The model is a transparent approximation, not a bit-exact replica of mainnet consensus. The README and `docs/architecture.md` state exactly what is and is not modeled. Its limits were tested externally: [Issue #1 — Swift Bot Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1) found six model defects; v0.3.1 fixes all six, adds 20 regression tests, and records the outcome in `docs/external-trials.md`.
 
 ---
 
@@ -69,25 +76,23 @@ The model is a transparent approximation, not a bit-exact replica of mainnet con
 
 ## Evidence
 
-- 39 unit and integration tests pass locally and in the Python 3.11/3.12 CI
-  matrix (GitHub Actions run 48229052475).
-- The composite GitHub Action is exercised in CI (`action-smoke`) against the
-  demo config with `preset: permissive`; it reproduces the documented demo
-  metrics and gate result.
-- The gate has three presets (`permissive`, `balanced`, `strict`) in one module,
-  so the CLI, action, and HTML report cannot drift. A machine-readable `--json`
-  verdict and `--fail-on-gate` exit code are supported.
-- The combined-attack lab holds the attacker budget at 12 UIDs. On the demo
-  config, Sybil + colluder is super-additive by `+0.0314 pp` per attacker
-  (weak), while plagiarist + spammer is additive by `-0.0103 pp` (weak).
-- A real, read-only subnet 8 snapshot (Bittensor mainnet, block 9,678,454; 128 nonzero-stake miners, 16 validators) was calibrated and run for 200 rounds with 26 attacker miners. Attackers held 20.31% of miner UIDs and captured 8.67% of rewards (capture ratio 0.427), but attack ROI was 1.068 — still above break-even.
-- A strict gate on that run passes the share and capture checks but fails detection (39.87% vs 60%) and ROI (1.068 vs 1.00). The mismatch is the product: a design can look robust on reward share and still pay attackers to show up.
-- The demo config (seed 42, 200 rounds, 64 miners, 16 validators, 26 attackers) produces: attacker reward share 0.2046, capture ratio 0.5036, Gini 0.2997, detection rate 0.3915, false-positive rate 0.0078, attack ROI 3.3261.
-- The CI gate passes the demo under a permissive policy and fails it under a strict policy, by design.
-- The HTML report includes a gate verdict, a "what stands out" panel, a top
-  leaking UID table, a policy table, and a method-and-limits section. It remains
-  self-contained and renders in one column at 390 px.
-- GitHub Pages hosts the demo page, the real subnet 8 case study, and a 33-second walkthrough video.
+- **72 unit and integration tests** pass locally (Python 3.13, offline); CI targets Python 3.11 and 3.12. The suite grew from 52 to 72 in v0.3.1 after the external trial.
+- An independent external trial — [Swift Bot Labs, Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1) — ran v0.3.0 and reported six concrete model defects with reproducible numbers. All six are fixed in v0.3.1:
+  1. validator rows are normalized to sum 1 before consensus;
+  2. all-zero rewards return zeros and report `nobody paid`;
+  3. miner stake scales rewards through `miner_stake_weight`;
+  4. registration cost is charged once and negative ROI is reported;
+  5. multi-seed runs report cross-seed uncertainty;
+  6. per-attack quality and detectability can be overridden from measured values.
+- The composite GitHub Action is exercised in CI (`action-smoke`) against the demo config with `preset: permissive`; it reproduces the documented demo metrics and gate result.
+- The gate has three presets (`permissive`, `balanced`, `strict`) in one module, so the CLI, action, and HTML report cannot drift. A machine-readable `--json` verdict and `--fail-on-gate` exit code are supported.
+- The combined-attack lab holds the attacker budget at 12 UIDs. On the corrected demo config, Sybil + colluder is super-additive by `+1.8136 pp` per attacker and plagiarist + spammer by `+1.2375 pp` (both clear); the pre-fix weak verdicts came from a model where miner stake had no effect.
+- A real, read-only subnet 8 snapshot (Bittensor mainnet, block 9,678,454; 128 nonzero-stake miners, 16 validators) was calibrated and run for 200 rounds with 26 attacker miners. On seed 42, attackers held 20.31% of miner UIDs and captured 28.92% of rewards (capture ratio 1.424, attack ROI 4.561x). Across 20 seeds, attacker reward share averages 10.81% with a 95% cross-seed range of `[0.41%, 34.87%]`, because shuffling roles over the heavy-tailed miner-stake distribution occasionally hands a large stake to an attacker. Setting `miner_stake_weight = 0.0` reproduces the old 8.67% share, confirming the old model was consensus-only.
+- A strict gate on the subnet 8 primary run fails all four checks: attacker share (28.92% vs 10%), capture ratio (1.424 vs 0.80), detection (39.87% vs 60%), and ROI (4.561 vs 1.00). The old "passes share and capture" claim belonged to the consensus-only ablation.
+- The demo config (seed 42, 200 rounds, 64 miners, 16 validators, 26 attackers, `miner_stake_weight = 1.0`) produces: attacker reward share 0.4519, capture ratio 1.1123, Gini 0.6661, detection rate 0.3915, false-positive rate 0.0078, attack ROI 7.6897. Across 20 seeds, attacker share averages 43.72% with a cross-seed 95% range `[40.75%, 47.83%]`.
+- `redteam sensitivity` shows registration cost turning ROI negative (`-0.131x` at `0.02` in the demo) and marks the colluding-validator axis inactive when the base config has no colluder miner.
+- The HTML report includes a payout banner, gate verdict, a "what stands out" panel, a top leaking UID table, a policy table, and a method-and-limits section. It remains self-contained.
+- GitHub Pages hosts the demo page and case studies. The existing 33-second demo and 2:30 pitch videos are v0.2-era recordings and are labelled as such; a v0.3.1 re-recording is pending.
 
 ---
 
@@ -121,10 +126,14 @@ Revenue does not depend on emissions. The customer is a team that already has an
 
 - **v0.2 — Calibrate and gate (landed).** Read-only metagraph export, snapshot
   normalization, config calibration, a real subnet 8 case study, policy presets,
-  a combined-attack lab, and a CI action. Next: policy packs for common subnet
-  families and a documented mapping from metrics to design decisions.
-- **v0.3 — Compare (next).** Hosted run history, side-by-side design comparison, GitHub App check with the delta on every pull request.
-- **v0.4 — Audit.** Team permissions, signed audit exports, public benchmark index.
+  a combined-attack lab, and a CI action.
+- **v0.3 — Correctness and external test (landed).** Live testnet bridge, root
+  subnet fix, emission summaries, zero-stake calibration, and then v0.3.1:
+  six model fixes from Issue #1, measured per-attack parameters, cross-seed
+  uncertainty, sensitivity sweep, and regenerated evidence.
+- **v0.4 — Compare and audit (next).** Hosted run history, side-by-side design
+  comparison, GitHub App check with the delta on every pull request, team
+  permissions, signed audit exports, public benchmark index.
 
 ---
 
@@ -137,9 +146,10 @@ Solo builder. Responsible for the simulator, tests, CI, report renderer, demo vi
 ## Links
 
 - Repository: https://github.com/KOL2016/subnet-red-team-kit
-- Release: https://github.com/KOL2016/subnet-red-team-kit/releases/tag/v0.2.0
+- Releases: https://github.com/KOL2016/subnet-red-team-kit/releases
 - Demo site: https://kol2016.github.io/subnet-red-team-kit/
-- Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- External trial (Issue #1): https://github.com/KOL2016/subnet-red-team-kit/issues/1
+- Demo video (v0.2-era): https://kol2016.github.io/subnet-red-team-kit/demo.mp4
 - 2:30 recording script:
   https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH-2MIN.md
 - 2:30 pitch video:

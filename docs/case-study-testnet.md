@@ -14,15 +14,32 @@ This case study complements [`case-study-subnet8.md`](case-study-subnet8.md)
 3. real testnet population shapes (many subnets have zero staked non-permit UIDs)
    and the opt-in `--include-zero-stake-miners` calibration mode;
 4. fresh 200-round calibrated runs and CI gate verdicts on `test` netuid 1, 4, 6,
-   and a 16-day mainnet drift comparison on `finney` netuid 8.
+   plus cross-seed ranges for `test` 1 and 6.
 
-Interactive, self-contained HTML reports for the four runs below are committed in
-`docs/reports/` (served via GitHub Pages once published from `master`):
+> **v0.3.1 note (2026-12-25).** Sections 4–5 were regenerated on v0.3.1, which
+> normalizes validator rows, weights miner stake (`miner_stake_weight = 1.0`),
+> charges registration cost once, and reports cross-seed uncertainty. The
+> v0.3.0 HTML reports remain at their old URLs as an archive and their numbers
+> are **not** comparable. New reports are listed below.
 
-- [testnet 1 report](https://kol2016.github.io/subnet-red-team-kit/reports/testnet1-balanced-report.html)
-- [testnet 4 report](https://kol2016.github.io/subnet-red-team-kit/reports/testnet4-balanced-report.html)
-- [testnet 6 zero-stake report](https://kol2016.github.io/subnet-red-team-kit/reports/testnet6-zero-stake-report.html)
-- [finney 8 (2026-12-24) report](https://kol2016.github.io/subnet-red-team-kit/reports/finney8-dec24-report.html)
+Generated reports from the v0.3.1 run (self-contained, committed in
+`docs/reports/`):
+
+- [v0.3.1 demo report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-demo-report.html)
+- [v0.3.1 subnet 8 seed-42 report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-subnet8-report.html)
+- [v0.3.1 subnet 8 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-subnet8-20seeds-report.html)
+- [v0.3.1 testnet 1 report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-testnet1-report.html)
+- [v0.3.1 testnet 1 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-testnet1-20seeds-report.html)
+- [v0.3.1 testnet 4 report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-testnet4-report.html)
+- [v0.3.1 testnet 6 zero-stake report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-testnet6-zero-stake-report.html)
+- [v0.3.1 testnet 6 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-testnet6-20seeds-report.html)
+
+Archived v0.3.0 reports (old model; do not compare):
+
+- [testnet 1 report (v0.3.0)](https://kol2016.github.io/subnet-red-team-kit/reports/testnet1-balanced-report.html)
+- [testnet 4 report (v0.3.0)](https://kol2016.github.io/subnet-red-team-kit/reports/testnet4-balanced-report.html)
+- [testnet 6 zero-stake report (v0.3.0)](https://kol2016.github.io/subnet-red-team-kit/reports/testnet6-zero-stake-report.html)
+- [finney 8 (2026-12-24) report (v0.3.0)](https://kol2016.github.io/subnet-red-team-kit/reports/finney8-dec24-report.html)
 
 ---
 
@@ -33,7 +50,7 @@ exporter needs the Bittensor SDK:
 
 ```bash
 python3 -m pip install -e ".[snapshot]"   # installs bittensor>=11.0; verified on 11.3.17
-python3 -m unittest discover -s tests     # 52 tests, all offline, no chain needed
+python3 -m unittest discover -s tests     # 72 tests, all offline, no chain needed
 ```
 
 Every number below was produced by running the unmodified CLI commands shown in
@@ -168,13 +185,16 @@ safeguards built into the code:
   stays `0.0`.
 - **The generated config and HTML report declare it in `stake_source`**, e.g.
   `... include_zero_stake_miners=True (zero_stake_miners=27, zero_stake_floor=1, calibration-weight floor only; on-chain stakes unchanged)`.
-- **No synthetic consensus power is created**: in the simulator, `miner_stake` is
-  normalized within the miner group and used only for descriptive statistics
-  (`miner_stake_mean`, `miner_stake_std`); consensus weights in
-  `yuma_consensus` use `validator_stakes`, and reward computation uses consensus
-  weights and `registration_cost`. Including zero-stake neurons changes which
-  UIDs are in the miner population (and thus attack-count allocation and role
-  shuffle), not consensus voting weight.
+- **No synthetic consensus power is created by the floor**: in the simulator,
+  miner_stake is normalized within the miner group. Before v0.3.1 it was used
+  only for descriptive statistics; since v0.3.1 it also scales rewards through
+  `miner_stake_weight = 1.0`. Therefore, in a zero-stake-included run the 27
+  included testnet 6 miners receive the equal floor stake `1.0` and the
+  attacker/honest stake differences are equalized relative to a run using
+  observed nonzero stakes. Consensus voting weight still uses `validator_stakes`
+  only. Including zero-stake neurons changes the miner population, the
+  attack-count allocation, role shuffle, and now the miner-stake overlay; this
+  is an explicit modeling choice labeled in `stake_source`.
 
 ### 3.3 Why we deliberately keep the `>= 3` validator floor
 
@@ -191,7 +211,8 @@ this safety floor silently or via flags.
 ## 4. Calibrated 200-round runs and gate verdicts
 
 Protocol identical to the subnet 8 case study: `--rounds 200 --seed 42`,
-`stake_assignment = shuffle`, `consensus = weighted_median`, default parameters
+`stake_assignment = shuffle`, `consensus = weighted_median`,
+`miner_stake_weight = 1.0`, default parameters
 (`colluder_validator_fraction = 0.15`, `weight_copier_fraction = 0.15`,
 `registration_cost = 0.002`), and CI gate preset `balanced`
 (`max_attacker_share = 0.18`, `max_capture_ratio = 1.0`,
@@ -212,43 +233,47 @@ validator-side attacks are active by default (`round(16*0.15) = 2` colluding
 validators and 2 weight-copier validators). Small-population results must be read
 as stress tests of a specific topology, not as a forecast of a production subnet.
 
-### 200-round simulation metrics
+### 200-round simulation metrics (v0.3.1, seed 42)
+
+All three runs have `payout_status = "paid"` and 0 `nobody_paid_rounds`.
 
 | Scenario | Attacker reward share | Capture ratio | Detection rate | Attack ROI | Balanced gate verdict |
 |---|---:|---:|---:|---:|---|
-| `test` 1 default | 9.10% [8.84%, 9.33%] | 0.4375 | 38.56% [36.79%, 40.29%] | 1.139 [1.105, 1.174] | **FAIL** (1/4: detection < 45%) |
-| `test` 4 default | 39.81% [37.09%, 42.61%] | 0.5971 | 36.25% [31.50%, 41.00%] | 98.87 [91.94, 105.21] | **FAIL** (3/4: share, detection, ROI) |
-| `test` 6 zero-stake | 9.93% [9.36%, 10.47%] | 0.4466 | 39.92% [36.75%, 43.08%] | 7.67 [7.21, 8.12] | **FAIL** (2/4: detection, ROI) |
-| `finney` 8 (2026-12-24, default) | 8.33% [8.08%, 8.55%] | 0.4372 | 38.45% [36.68%, 40.07%] | 0.874 [0.847, 0.899] | **FAIL** (1/4: detection < 45%) |
+| `test` 1 default | 7.36% [7.12%, 7.58%] | 0.3537 | 38.56% [36.79%, 40.29%] | 0.415 [0.367, 0.460] | **FAIL** (1/4: detection < 45%) |
+| `test` 4 default | 26.50% [24.44%, 28.65%] | 0.3975 | 36.25% [31.50%, 41.00%] | 65.25 [59.70, 70.45] | **FAIL** (3/4: share, detection, ROI) |
+| `test` 6 zero-stake | 9.93% [9.36%, 10.47%] | 0.4467 | 39.92% [36.75%, 43.08%] | 7.27 [6.79, 7.76] | **FAIL** (2/4: detection, ROI) |
 
 ### How to read these numbers correctly (important)
 
 - **`attack_roi` is relative to `registration_cost`, not TAO staked.** In
-  `redteam/scoring.py`, per-round ROI is
-  `sum(max(0, gross_share - registration_cost) for attackers) / (registration_cost * attacker_count)`,
-  averaged over 200 rounds. The default `registration_cost = 0.002` is a fixed
-  per-UID economic hurdle. When a tiny population of attackers captures a large
-  reward share (as in `test` 4 with 2 attackers among 3 miners), dividing by
-  `0.004` yields a very large number (~99). **It is not an on-chain APY or token
-  return.** When evaluating a specific subnet's economics, edit
-  `registration_cost` in the calibrated JSON to match the subnet's actual per-UID
-  burn/emission ratio before comparing ROI across designs.
-- **Per-role table vs summary mean.** `result.json -> per_attack` reports
-  **final-round** (round 200) reward share and detection, whereas `summary` is
-  the mean across all 200 rounds. On `test` 4, lazy and plagiarist finish at
-  `final_detection_rate = 1.0` and 0% final-round share after accumulating
-  rewards earlier in the run — their final-round 0% does not contradict the
-  39.81% 200-round mean. Similarly, Sybil accounts for most of the final-round
-  surviving attacker reward on `test` 6 zero-stake (`final_detection_rate = 0.5`
-  for 2 Sybil UIDs vs `1.0` for the single-UID lazy/plagiarist/colluder/spammer
-  roles in the final round).
+  v0.3.1, registration cost is charged once and amortized over the horizon;
+  the total reward pool over the horizon is 1 abstract unit. ROI is
+  `(horizon gross − one-time cost) / one-time cost`, so `0` is break-even, `1.0`
+  is a 100% return, and a loss is negative down to `-1.0`. The default
+  `registration_cost = 0.002` is a fixed per-UID economic hurdle. When a tiny
+  population of attackers captures a large reward share (as in `test` 4 with 2
+  attackers among 3 miners), dividing by `0.004` yields a very large number
+  (~65). **It is not an on-chain APY or token return.** When evaluating a
+  specific subnet's economics, edit `registration_cost` in the calibrated JSON
+  to match the subnet's actual per-UID burn/emission ratio before comparing ROI
+  across designs.
+- **Per-role table vs summary mean.** `result.json -> per_attack` reports both:
+  `final_reward_share_of_subnet` / `final_detection_rate` are the **last round**
+  (round 200), while `mean_detection_rate` is the mean over all 200 rounds and
+  `summary` is the mean of all metrics across all rounds. On `test` 4, lazy and
+  plagiarist finish at `final_detection_rate = 1.0` and 0% final-round share
+  after accumulating rewards earlier in the run — their final-round 0% does not
+  contradict the 36.25% run-level detection mean. On `test` 6 zero-stake, Sybil
+  ends with 3.00% of subnet reward (`final_detection_rate = 0.5` for 2 Sybil
+  UIDs vs `1.0` for the single-UID lazy/plagiarist/colluder/spammer roles),
+  while its mean detection over all rounds is 38.00%.
 - **What this says about validator concentration on testnet:** on `test` netuid 4
   and `test` netuid 6, validators hold ~100% of measured non-zero stake, and stake
   Gini is 0.93–0.97 (top-1 validator share 58.7% and 87.8%). Under SRTK's
-  stake-weighted Yuma approximation with `detector_sensitivity = 0.70`, detection
-  rates stay around 36–40% (below the 45% `balanced` bar) on all four scenarios.
-  That is a model-based sensitivity finding, not an observation of actual
-  on-chain collusion on these subnets.
+  row-normalized, stake-weighted Yuma approximation with
+  `detector_sensitivity = 0.70`, detection rates stay around 36–40% (below the
+  45% `balanced` bar) on all three runs. That is a model-based sensitivity
+  finding, not an observation of actual on-chain collusion on these subnets.
 
 ### Reproduce a run
 
@@ -278,36 +303,28 @@ the run.
 
 ---
 
-## 5. Sixteen days of mainnet drift on subnet 8 (same protocol)
+## 5. Cross-seed check on testnet (v0.3.1)
 
-Re-exporting `finney` netuid 8 on 2026-12-24 (`bittensor-sdk 11.3.17`) and running
-the exact same 200-round, seed-42 protocol as the 2026-12-08 case study
-(`bittensor-sdk 11.3.8`) shows how quickly the calibrated population moves:
+Issue #1 point 5 showed that a single-seed round CI is too narrow for design
+comparisons. On v0.3.1, three testnet runs were repeated over seeds 42–61:
 
-| Property | 2026-12-08 snapshot (block 9,678,454) | 2026-12-24 snapshot (block 9,791,216) |
-|---|---:|---:|
-| Nonzero-stake validators (permits) | 16 | **14** |
-| Nonzero-stake miners | 128 | **147** |
-| Validator share of stake | 99.977% | 99.970% (0.999695) |
-| Top-1 / Top-5 stake share | 47.07% / 95.24% | 46.08% / 94.80% |
-| Auto-allocated attacker miners | 26 (20.3% of miners) | 28 (19.0% of miners) |
-| Attacker reward share (200-round mean) | 8.67% | 8.33% [8.08%, 8.55%] |
-| Capture ratio | 0.4267 | 0.4372 |
-| Detection rate | 39.87% | 38.45% [36.68%, 40.07%] |
-| **Attack ROI (mean, 95% CI)** | **1.068 [1.036, 1.100]** | **0.874 [0.847, 0.899]** |
-| `balanced` gate failing checks | detection only (39.87% < 45%; ROI 1.068 passes balanced 2.0 bar, fails strict 1.0 bar) | detection only (38.45% < 45%) |
+| Scenario | Attacker share, mean [95% cross-seed range] | Capture ratio | Detection rate | Attack ROI |
+|---|---:|---:|---:|---:|
+| `test` 1 default, 20 seeds | 9.15% [7.79%, 10.24%] | 0.440 [0.375, 0.492] | 38.14% [36.95%, 39.17%] | 0.760 [0.498, 0.969] |
+| `test` 6 zero-stake, 20 seeds | 9.57% [8.10%, 11.24%] | 0.431 [0.365, 0.506] | 39.27% [37.91%, 40.59%] | 6.978 [5.750, 8.369] |
 
-Under the `balanced` preset (`max_attack_roi = 2.0`), both snapshots fail on
-detection rate; for a team targeting break-even (`max_attack_roi = 1.0`), however,
-the verdict flips from **attacker-profitable (1.068)** on 2026-12-08 to
-**attacker-unprofitable at the 95% CI level (0.874, upper CI 0.899)** on 2026-12-24,
-driven by population/stake-vector shifts (more staked miners, 2 fewer validator
-permits, reallocated attack mix).
+Compared with the single-seed numbers in section 4, the cross-seed range is wider
+than the round-to-round CI (e.g. `test` 1 detection crosses from 38.56% single
+seed to a 36.95%–39.17% seed range; `test` 6 attacker share spans 8.10%–11.24%
+rather than 9.36%–10.47%). The `finney` 8 16-day drift comparison from the v0.3.0
+case study is omitted here because that 2026-12-24 snapshot was not committed
+and its numbers came from the old consensus-only model; re-export a fresh
+snapshot and rerun with `--seeds 20` before making a drift claim.
 
 **Takeaway for CI users:** pinning a snapshot once is fine for regression tests of
 the simulator, but not for claiming a subnet is currently safe. Re-export at
-review time and pin the block in the artifact (`block` is stored in both the
-snapshot and `stake_source`).
+review time, run `--seeds 20`, and pin the block in the artifact (`block` is
+stored in both the snapshot and `stake_source`).
 
 ---
 

@@ -33,9 +33,14 @@ def yuma_consensus(
 ) -> list[float]:
     """Aggregate validator score rows into one miner score vector.
 
-    For each miner, take the stake-weighted median across validators. Scores
-    above the median are clipped to the median (the "excess weight" penalty),
-    then the clipped scores are aggregated by validator stake and normalized.
+    Each validator row is first normalized to sum to 1 so that a validator
+    which scores on a different scale cannot outvote others. An all-zero row
+    stays all zero. For each miner, take the stake-weighted median across
+    validators; scores above the median are clipped to the median, then the
+    clipped scores are aggregated by validator stake and normalized.
+
+    If every normalized score is zero, the returned vector is all zeros: no
+    miner is paid ("nobody paid") instead of silently splitting rewards equally.
     """
     if not score_matrix:
         return []
@@ -45,10 +50,21 @@ def yuma_consensus(
         raise ValueError("validator_stakes length must match score_matrix rows")
     if any(len(row) != n_miners for row in score_matrix):
         raise ValueError("all score rows must have the same length")
+    if any(float(stake) < 0 for stake in validator_stakes):
+        raise ValueError("validator_stakes must be non-negative")
+
+    normalized_rows: list[list[float]] = []
+    for row in score_matrix:
+        clean = [max(0.0, float(value)) for value in row]
+        row_total = sum(clean)
+        if row_total > 0:
+            normalized_rows.append([value / row_total for value in clean])
+        else:
+            normalized_rows.append([0.0] * n_miners)
 
     consensus: list[float] = []
     for miner_idx in range(n_miners):
-        values = [float(score_matrix[v][miner_idx]) for v in range(n_validators)]
+        values = [normalized_rows[v][miner_idx] for v in range(n_validators)]
         median = weighted_median(values, validator_stakes)
         clipped = [min(value, median) for value in values]
         total_stake = sum(validator_stakes)
@@ -62,7 +78,7 @@ def yuma_consensus(
 
     total = sum(consensus)
     if total <= 0:
-        return [1.0 / n_miners] * n_miners
+        return [0.0] * n_miners
     return [x / total for x in consensus]
 
 

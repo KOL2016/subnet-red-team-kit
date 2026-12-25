@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
+from . import __version__
 from .attacks import ROLE_LABELS
-from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, load_config
+from .config import ALL_ATTACK_TYPES, DEFAULT_TOML, ConfigError, from_dict, load_config
+from .sensitivity import render_markdown, run_sensitivity
 from .gate import (
     GATE_PRESETS,
     evaluate_result,
@@ -27,10 +30,17 @@ from .snapshot import (
 
 def _print_summary(result) -> None:
     summary = result.summary
+    seed_count = int(summary.get("seed_count", 1))
+    scope = summary.get("ci_scope", "round-to-round")
+    ci_label = "round CI" if scope == "round-to-round" else "seed CI"
     print("")
     print(f"Subnet: {summary.get('config_name')}")
-    print(f"Rounds: {summary.get('rounds')}   Miners: {summary.get('miner_count')}   Validators: {summary.get('validator_count')}")
+    print(
+        f"Rounds: {summary.get('rounds')}   Miners: {summary.get('miner_count')}   "
+        f"Validators: {summary.get('validator_count')}   Seeds: {seed_count}"
+    )
     print(f"Attackers: {summary.get('attacker_count')}   Honest: {summary.get('honest_count')}")
+    print(f"Uncertainty: {summary.get('ci_method', ci_label)}")
     print("-" * 64)
     for key in (
         "attacker_reward_share",
@@ -45,14 +55,19 @@ def _print_summary(result) -> None:
         mean = block.get("mean", 0.0)
         low = block.get("ci95_low", 0.0)
         high = block.get("ci95_high", 0.0)
-        print(f"{key:24s} {mean:8.4f}   95% CI [{low:.4f}, {high:.4f}]")
+        print(f"{key:24s} {mean:8.4f}   95% {ci_label} [{low:.4f}, {high:.4f}]")
     print("-" * 64)
     for role, stats in sorted(result.per_attack.items()):
+        mean_detection = stats.get("mean_detection_rate", stats["final_detection_rate"])
         print(
             f"{role:14s} uids={int(stats['uids']):3d} "
             f"reward_share={stats['final_reward_share_of_subnet']:.2%} "
-            f"detected={stats['final_detection_rate']:.2%}"
+            f"detected={mean_detection:.2%} (mean over all rounds)"
         )
+    if summary.get("payout_status") == "nobody paid":
+        print("Payout: nobody paid (all miner rewards are zero)")
+    elif summary.get("nobody_paid_rounds", 0):
+        print(f"Payout: {summary['nobody_paid_rounds']} round(s) with nobody paid")
     print("")
 
 
@@ -75,7 +90,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        result = run_simulation(config, rounds=args.rounds, seed=args.seed)
+        result = run_simulation(config, rounds=args.rounds, seed=args.seed, seeds=args.seeds)
     except Exception as exc:  # noqa: BLE001 - CLI boundary
         print(f"simulation failed: {exc}", file=sys.stderr)
         return 1
@@ -155,6 +170,51 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_measured_overrides(path: str | Path) -> dict[str, dict[str, float]]:
+    """Read per-attack measured overrides from a small JSON file."""
+    source = Path(path)
+    if not source.exists():
+        raise ConfigError(f"measured parameters file not found: {source}")
+    try:
+        raw = json.loads(source.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"failed to parse measured parameters {source}: {exc}") from exc
+
+    if isinstance(raw, dict) and "attacks" in raw:
+        raw = raw["attacks"]
+    mapping: dict[str, dict[str, float]] = {}
+    if isinstance(raw, list):
+        for index, item in enumerate(raw):
+            if not isinstance(item, dict) or not isinstance(item.get("type"), str):
+                raise ConfigError(f"measured attacks[{index}] must have a string type")
+            mapping[item["type"]] = item
+    elif isinstance(raw, dict):
+        for attack_type, item in raw.items():
+            if not isinstance(attack_type, str) or not isinstance(item, dict):
+                raise ConfigError("measured attacks must map attack type to an object")
+            mapping[attack_type] = item
+    else:
+        raise ConfigError("measured parameters must be a JSON object or list")
+
+    allowed = {"quality_multiplier", "detectability", "strength"}
+    cleaned: dict[str, dict[str, float]] = {}
+    for attack_type, values in mapping.items():
+        if attack_type not in ALL_ATTACK_TYPES:
+            raise ConfigError(f"unknown measured attack type: {attack_type!r}")
+        cleaned_values: dict[str, float] = {}
+        for key in allowed:
+            if key in values and values[key] is not None:
+                value = values[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ConfigError(
+                        f"measured {attack_type}.{key} must be a number"
+                    )
+                cleaned_values[key] = float(value)
+        if cleaned_values:
+            cleaned[attack_type] = cleaned_values
+    return cleaned
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     try:
         snapshot = load_snapshot(args.snapshot)
@@ -167,7 +227,16 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             include_zero_stake_miners=args.include_zero_stake_miners,
             zero_stake_floor=args.zero_stake_floor,
         )
-    except SnapshotError as exc:
+        measured = (
+            _load_measured_overrides(args.measured) if args.measured else {}
+        )
+        if measured:
+            for attack in config.get("attacks", []):
+                overrides = measured.get(attack.get("type"))
+                if overrides:
+                    attack.update(overrides)
+            from_dict(config)
+    except (SnapshotError, ConfigError) as exc:
         print(f"calibration error: {exc}", file=sys.stderr)
         return 2
 
@@ -188,6 +257,7 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
                 },
                 "config": str(out),
                 "attackers": sum(a["count"] for a in config["attacks"]),
+                "measured_overrides": sorted(measured),
             },
             indent=2,
             ensure_ascii=False,
@@ -196,12 +266,39 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sensitivity(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+        if args.seed is not None:
+            config = replace(config, seed=args.seed)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        result = run_sensitivity(config, rounds=args.rounds, seeds=args.seeds)
+    except Exception as exc:  # noqa: BLE001 - CLI boundary
+        print(f"sensitivity failed: {exc}", file=sys.stderr)
+        return 1
+
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "sensitivity.json"
+    md_path = out_dir / "sensitivity.md"
+    json_path.write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    md_path.write_text(render_markdown(result), encoding="utf-8")
+    print(f"Sensitivity JSON: {json_path}")
+    print(f"Sensitivity Markdown: {md_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="redteam",
         description="Adversarial testing and CI gate for Bittensor-style subnet incentive mechanisms.",
     )
-    parser.add_argument("--version", action="version", version="subnet-red-team-kit 0.3.0")
+    parser.add_argument("--version", action="version", version=f"subnet-red-team-kit {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     init = sub.add_parser("init", help="write an example TOML config")
@@ -214,6 +311,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", default="reports/latest", help="output directory")
     run.add_argument("--rounds", type=int, default=None, help="override config rounds")
     run.add_argument("--seed", type=int, default=None, help="override config seed")
+    run.add_argument(
+        "--seeds",
+        type=int,
+        default=1,
+        help="run N consecutive seeds and report cross-seed intervals (default: 1)",
+    )
     run.add_argument(
         "--gate-preset",
         choices=sorted(GATE_PRESETS),
@@ -280,7 +383,31 @@ def build_parser() -> argparse.ArgumentParser:
         default=1.0,
         help="positive calibration stake weight for zero-stake miners when --include-zero-stake-miners is set",
     )
+    calibrate.add_argument(
+        "--measured",
+        default=None,
+        help=(
+            "optional JSON with measured per-attack overrides: "
+            "{'lazy': {'quality_multiplier': 0.4, 'detectability': 0.6}}"
+        ),
+    )
     calibrate.set_defaults(func=cmd_calibrate)
+
+    sensitivity = sub.add_parser(
+        "sensitivity",
+        help="run one-at-a-time sensitivity sweeps and write JSON + Markdown",
+    )
+    sensitivity.add_argument("--config", required=True)
+    sensitivity.add_argument("--out", default="reports/sensitivity")
+    sensitivity.add_argument("--rounds", type=int, default=None)
+    sensitivity.add_argument("--seed", type=int, default=None)
+    sensitivity.add_argument(
+        "--seeds",
+        type=int,
+        default=1,
+        help="seeds per sweep point (default: 1; use 20+ for cross-seed intervals)",
+    )
+    sensitivity.set_defaults(func=cmd_sensitivity)
 
     return parser
 

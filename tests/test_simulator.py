@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 import json
+import random
 import tempfile
 import unittest
 from pathlib import Path
+from statistics import mean
 
+from redteam.attacks import build_miners
 from redteam.cli import main
 from redteam.config import DEFAULT_TOML, AttackSpec, SubnetConfig, load_config
 from redteam.gate import evaluate_result, thresholds_from_preset
+from redteam.models import Miner
 from redteam.report import write_html
+from redteam.scoring import compute_rewards, compute_round_metrics
 from redteam.simulator import run_simulation
 
 
@@ -183,6 +188,199 @@ class SimulatorTests(unittest.TestCase):
         result = run_simulation(config, rounds=3, seed=1)
         largest = max(result.validators, key=lambda v: v["stake"])
         self.assertNotEqual(largest["role"], "honest")
+
+    def test_miner_stake_changes_simulation_rewards(self) -> None:
+        skewed = SubnetConfig(
+            name="skewed-miner-stake",
+            num_miners=6,
+            num_validators=3,
+            miner_stakes=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        equal = SubnetConfig(
+            name="equal-miner-stake",
+            num_miners=6,
+            num_validators=3,
+            miner_stakes=(1.0,) * 6,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        skewed_run = run_simulation(skewed, rounds=6, seed=1)
+        equal_run = run_simulation(equal, rounds=6, seed=1)
+        self.assertNotAlmostEqual(
+            skewed_run.summary["attacker_reward_share"]["mean"],
+            equal_run.summary["attacker_reward_share"]["mean"],
+            places=6,
+        )
+        self.assertEqual(skewed.miner_stake_weight, 1.0)
+
+    def test_miner_stake_weight_zero_ignores_miner_stakes(self) -> None:
+        config_a = SubnetConfig(
+            name="no-overlay",
+            num_miners=4,
+            num_validators=3,
+            miner_stake_weight=0.0,
+            miner_stakes=(1.0, 2.0, 3.0, 4.0),
+        )
+        config_b = SubnetConfig(
+            name="no-overlay",
+            num_miners=4,
+            num_validators=3,
+            miner_stake_weight=0.0,
+            miner_stakes=(1.0, 1.0, 1.0, 1.0),
+        )
+        miners_a = [
+            Miner(uid=0, role="honest", quality=0.5, stake=1.0),
+            Miner(uid=1, role="honest", quality=0.5, stake=2.0),
+            Miner(uid=2, role="lazy", quality=0.5, stake=3.0, detectability=0.55),
+            Miner(uid=3, role="honest", quality=0.5, stake=4.0),
+        ]
+        miners_b = [Miner(**{**m.__dict__, "stake": 1.0}) for m in miners_a]
+        gross_a, _ = compute_rewards([0.25] * 4, miners_a, config_a)
+        gross_b, _ = compute_rewards([0.25] * 4, miners_b, config_b)
+        self.assertEqual(gross_a, gross_b)
+
+    def test_roi_supports_negative_values_and_one_time_cost(self) -> None:
+        config = SubnetConfig(
+            name="roi",
+            num_miners=2,
+            num_validators=3,
+            registration_cost=0.1,
+            miner_stake_weight=0.0,
+            rounds=10,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        miners = [
+            Miner(uid=0, role="honest", quality=0.5, stake=0.5),
+            Miner(uid=1, role="lazy", quality=0.5, stake=0.5, detectability=0.55),
+        ]
+        gross_zero, roi_zero = compute_rewards(
+            [1.0, 0.0], miners, config, horizon_rounds=10
+        )
+        self.assertEqual(gross_zero[1], 0.0)
+        self.assertAlmostEqual(roi_zero, -1.0, places=9)
+
+        gross_small, roi_small = compute_rewards(
+            [0.9999, 0.0001], miners, config, horizon_rounds=10
+        )
+        self.assertGreater(gross_small[1], 0.0)
+        self.assertLess(roi_small, 0.0)
+
+        # 10 rounds: the whole horizon reward pool is 1.0 against one-time cost
+        # 0.1, so ROI = (1.0 - 0.1) / 0.1 = 9.0 on every round.
+        _, roi_paid = compute_rewards([0.0, 1.0], miners, config, horizon_rounds=10)
+        self.assertAlmostEqual(roi_paid, 9.0, places=9)
+        per_round_rois = [
+            compute_rewards([0.0, 1.0], miners, config, horizon_rounds=10)[1]
+            for _ in range(10)
+        ]
+        self.assertAlmostEqual(mean(per_round_rois), 9.0, places=9)
+
+    def test_all_zero_consensus_reports_nobody_paid(self) -> None:
+        config = SubnetConfig(
+            name="zero-payout",
+            num_miners=2,
+            num_validators=3,
+            registration_cost=0.01,
+            miner_stake_weight=0.0,
+            rounds=5,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        miners = [
+            Miner(uid=0, role="honest", quality=0.5, stake=0.5),
+            Miner(uid=1, role="lazy", quality=0.5, stake=0.5, detectability=0.55),
+        ]
+        gross, roi = compute_rewards([0.0, 0.0], miners, config, horizon_rounds=5)
+        self.assertEqual(gross, [0.0, 0.0])
+        self.assertAlmostEqual(roi, -1.0, places=9)
+        metrics = compute_round_metrics(
+            0, miners, [0.0, 0.0], gross, 0.0, roi
+        )
+        self.assertTrue(metrics.nobody_paid)
+        self.assertEqual(metrics.attacker_reward_share, 0.0)
+        self.assertEqual(metrics.honest_reward_share, 0.0)
+
+    def test_per_attack_overrides_quality_and_detectability(self) -> None:
+        base = SubnetConfig(
+            name="override-base",
+            num_miners=6,
+            num_validators=3,
+            immunity_rounds=0,
+            detector_sensitivity=1.0,
+            rounds=4,
+            attacks=(AttackSpec("lazy", 1, 1.0),),
+        )
+        overridden = SubnetConfig(
+            name="override-measured",
+            num_miners=6,
+            num_validators=3,
+            immunity_rounds=0,
+            detector_sensitivity=1.0,
+            rounds=4,
+            attacks=(
+                AttackSpec(
+                    "lazy",
+                    1,
+                    1.0,
+                    quality_multiplier=1.0,
+                    detectability=1.0,
+                ),
+            ),
+        )
+        base_miners = build_miners(base, random.Random(3))
+        over_miners = build_miners(overridden, random.Random(3))
+        base_lazy = next(m for m in base_miners if m.role == "lazy")
+        over_lazy = next(m for m in over_miners if m.role == "lazy")
+        self.assertGreater(over_lazy.quality, base_lazy.quality)
+        self.assertEqual(over_lazy.detectability, 1.0)
+        result = run_simulation(overridden, rounds=4, seed=3)
+        self.assertEqual(result.per_attack["lazy"]["mean_detection_rate"], 1.0)
+        self.assertEqual(result.per_attack["lazy"]["final_detection_rate"], 1.0)
+
+    def test_multi_seed_reports_cross_seed_ci_and_is_deterministic(self) -> None:
+        first = run_simulation(self.config, rounds=8, seed=42, seeds=4)
+        second = run_simulation(self.config, rounds=8, seed=42, seeds=4)
+        self.assertEqual(first.to_dict(), second.to_dict())
+        summary = first.summary
+        self.assertEqual(summary["seed_count"], 4)
+        self.assertEqual(summary["seeds"], [42, 43, 44, 45])
+        self.assertEqual(summary["ci_scope"], "cross-seed")
+        self.assertIn("cross-seed", summary["ci_method"])
+        block = summary["attacker_reward_share"]
+        self.assertLessEqual(block["ci95_low"], block["mean"] + 1e-9)
+        self.assertGreaterEqual(block["ci95_high"], block["mean"] - 1e-9)
+        self.assertLessEqual(block["seed_min"], block["seed_max"])
+        self.assertEqual(len(first.seed_summaries), 4)
+
+    def test_single_seed_labels_round_to_round_ci(self) -> None:
+        result = run_simulation(self.config, rounds=8, seed=42)
+        self.assertEqual(result.summary["ci_scope"], "round-to-round")
+        self.assertIn("round-to-round", result.summary["ci_method"])
+        self.assertEqual(result.summary["seed_count"], 1)
+
+    def test_cli_seeds_writes_cross_seed_result(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "subnet.toml"
+            config_path.write_text(DEFAULT_TOML, encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            code = main(
+                [
+                    "run",
+                    "--config",
+                    str(config_path),
+                    "--out",
+                    str(out_dir),
+                    "--rounds",
+                    "4",
+                    "--seeds",
+                    "3",
+                    "--quiet",
+                ]
+            )
+            self.assertEqual(code, 0)
+            data = json.loads((out_dir / "result.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["summary"]["seed_count"], 3)
+            self.assertEqual(data["summary"]["ci_scope"], "cross-seed")
+            self.assertEqual(len(data["seed_summaries"]), 3)
 
 
 if __name__ == "__main__":

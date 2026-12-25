@@ -4,6 +4,103 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.3.1 — 2026-12-25
+
+Response to the first external trial: [Issue #1 — external trial, Swift Bot
+Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1), run against
+v0.3.0 (`bd138a1`, 52 tests). This release changes model semantics; results
+produced by 0.3.0 are not directly comparable (notably `attack_roi` and every
+stake-dependent number).
+
+### Fixed (model correctness, Issue #1)
+
+- **Validator-row normalization.** `yuma_consensus` clamps negative scores and
+  normalizes each validator row to sum to 1 before the stake-weighted median.
+  Issue example `[0.9, 0.1]` + `[0.01, 0.09]` with equal stake now yields
+  `[0.5, 0.5]`. Negative validator stake is rejected.
+- **All-zero consensus / "nobody paid".** An all-zero matrix returns zeros
+  instead of uniform shares. `RoundMetrics.nobody_paid` is set when total gross
+  rewards are zero or less; `summary.payout_status` is `"nobody paid"` for a run
+  with no paid round; the console and report print a payout banner.
+- **Miner stake now affects rewards.** New `miner_stake_weight` config field
+  (default `1.0`, range `[0, 1]`). `compute_rewards` applies
+  `factor_j = (1 − w) + w · n · stake_j / Σ stake` and renormalizes. `w = 0`
+  recovers pure validator-consensus accounting; equal miner stakes are neutral.
+- **Honest ROI.** Registration cost is charged once and amortized over the
+  horizon; the total reward pool over the horizon is 1 abstract unit (each round
+  allocates `1 / rounds`). `net_attacker` is no longer clipped at zero, so ROI
+  can be negative down to `-1.0`. ROI semantics: `0` = break-even, `1.0` = 100%
+  return. The old report's "1.0 = break-even" wording was wrong and is fixed.
+- **Uncertainty labelling and multi-seed runs.** Single-seed bootstrap is
+  labelled `ci_scope = "round-to-round"` with `ci_method` and `seeds`. `redteam
+  run --seeds N` runs consecutive seeds and reports the cross-seed 2.5%–97.5%
+  percentile range of per-seed means plus `seed_min` / `seed_max` / `seed_std`;
+  `result.json` adds `seed_summaries`.
+- **Per-attack measured parameters.** `AttackSpec` accepts optional
+  `quality_multiplier` (`>= 0`, finite) and `detectability` (`[0, 1]`); `Miner`
+  carries both; `strength` is documented and tested as detection-only. Added
+  `redteam calibrate --measured FILE` accepting three JSON shapes, rejecting
+  unknown attack types with exit code 2, and listing `measured_overrides`.
+- **Console detection reporting.** Per-attack `detected=` now prints
+  `mean_detection_rate` over all rounds, not the last round, and is labelled
+  `(mean over all rounds)`. The final-round value remains in JSON.
+- **Alpha direction documentation.** Corrected "higher alpha means more
+  concentration" to lower alpha = more concentration, with a test guarding the
+  Gini direction.
+
+### Added
+
+- `redteam/sensitivity.py` and `redteam sensitivity --config ... [--rounds]
+  [--seed] [--seeds] [--out]`: one-at-a-time sweeps of `registration_cost`,
+  `detector_sensitivity`, `attacker_share`, and `colluder_validator_fraction`,
+  each with metrics, 95% CI, and balanced-gate status; writes
+  `sensitivity.json` and `sensitivity.md`; marks inapplicable axes (e.g. no
+  colluder miners).
+- 20 new offline tests (total **72**): consensus zero/row-normalization/Gini
+  direction, miner-stake weighting, negative ROI and one-time cost, nobody paid,
+  per-attack overrides, measured calibration, multi-seed determinism and CI
+  labelling, sensitivity sweep and CLI, version consistency.
+- `docs/external-trials.md`, `docs/case-study-glassbox.md`,
+  `docs/reports/sensitivity/sensitivity.json`, and
+  `docs/reports/sensitivity/sensitivity.md`.
+- Regenerated v0.3.1 evidence in README, `docs/case-study-subnet8.md`,
+  `docs/interactions.md`, `PITCH.md`, `PITCH-2MIN.md`, `docs/architecture.md`,
+  `docs/interoperability.md`, and `docs/index.html`.
+
+### Changed
+
+- Version is `0.3.1` in `redteam/__init__.py`, `pyproject.toml`, and
+  `redteam --version` (now read from `__version__`).
+- `README.md` now states 72 tests, new demo numbers, cross-seed subnet 8 range
+  `[0.41%, 34.87%]`, measured-import format, sensitivity section, external
+  trial record, GlassBox boundary, and updated limitations.
+- Subnet 8 case study rewritten: v0.3.1 primary seed 42 gives attacker share
+  28.92%, capture 1.424, ROI 4.561; across 20 seeds mean 10.81% with range
+  `[0.41%, 34.87%]`; `miner_stake_weight = 0.0` ablation reproduces the old
+  8.67% share and shows the old model was consensus-only.
+- Interaction lab regenerated: both Sybil+colluder and plagiarist+spammer are
+  now super-additive (clear) under the stake-aware model.
+- Old video recordings remain v0.2-era and are labelled as such.
+
+### Verification
+
+- `python -m unittest discover -s tests`: Ran 72 tests, OK (Python 3.13,
+  Windows, offline; CI targets Python 3.11/3.12).
+- `python -m redteam --version`: `subnet-red-team-kit 0.3.1`.
+- `python -m redteam run --config examples/subnet_a.toml` and
+  `examples/subnet8_calibrated.json` succeed; `--seeds 20` succeeds.
+- `python -m redteam sensitivity --config examples/subnet_a.toml` writes JSON
+  and Markdown.
+
+### Not included / limitations
+
+- The simulator still does not execute a subnet's own scoring code. Measured
+  overrides narrow the gap; they do not close it.
+- No real Incentive CI output has yet been converted to the `--measured` JSON
+  shape; only the three documented shapes and synthetic values are tested.
+- GitHub push, public Issue reply, release tag, and Pages update are pending
+  repository authentication at the time this entry was written.
+
 ## 0.3.0 — 2026-12-24
 
 Live testnet readiness and root-subnet bridge fixes, verified against real

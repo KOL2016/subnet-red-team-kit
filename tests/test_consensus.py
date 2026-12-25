@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import random
 import unittest
 
+from redteam.attacks import power_law_stakes
 from redteam.consensus import gini, weighted_median, yuma_consensus
 
 
@@ -28,6 +30,34 @@ class ConsensusTests(unittest.TestCase):
 
     def test_empty_consensus(self) -> None:
         self.assertEqual(yuma_consensus([], []), [])
+
+    def test_all_zero_scores_return_zeros_not_uniform(self) -> None:
+        rows = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+        result = yuma_consensus(rows, [0.6, 0.4])
+        self.assertEqual(result, [0.0, 0.0, 0.0])
+
+    def test_rows_are_normalized_before_median(self) -> None:
+        # Issue #1 example: raw rows [0.9, 0.1] and [0.01, 0.09] are on
+        # different scales; normalizing each row gives [0.9, 0.1] and
+        # [0.1, 0.9], so equal-stake consensus must be [0.5, 0.5].
+        rows = [[0.9, 0.1], [0.01, 0.09]]
+        result = yuma_consensus(rows, [0.5, 0.5])
+        self.assertAlmostEqual(result[0], 0.5, places=9)
+        self.assertAlmostEqual(result[1], 0.5, places=9)
+
+    def test_single_zero_row_is_handled(self) -> None:
+        rows = [[0.0, 0.0], [0.8, 0.2]]
+        result = yuma_consensus(rows, [0.5, 0.5])
+        self.assertEqual(len(result), 2)
+        self.assertTrue(all(value >= 0.0 for value in result))
+        self.assertAlmostEqual(sum(result), 0.0, places=9)
+
+    def test_lower_alpha_means_higher_stake_concentration(self) -> None:
+        # Docs used to state the direction backwards. Larger exponent alpha
+        # makes power_law_stakes less concentrated (lower Gini).
+        low_alpha = power_law_stakes(1000, 1.2, random.Random(7))
+        high_alpha = power_law_stakes(1000, 3.0, random.Random(7))
+        self.assertGreater(gini(low_alpha), gini(high_alpha))
 
 
 if __name__ == "__main__":

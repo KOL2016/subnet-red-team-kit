@@ -13,6 +13,12 @@ def _clip(value: float, low: float = 0.0, high: float = 1.0) -> float:
     return max(low, min(high, value))
 
 
+def _attack_detectability(miner: Miner) -> float:
+    if miner.detectability is not None:
+        return _clip(float(miner.detectability))
+    return _clip(float(DETECTABILITY.get(miner.role, 0.5)))
+
+
 def update_detection(
     miners: list[Miner],
     config: SubnetConfig,
@@ -22,18 +28,23 @@ def update_detection(
     """Update detected flags for this round.
 
     The immunity period protects new UIDs. After it expires, attackers are
-    detected with a probability proportional to the configured detector
-    sensitivity and the attack's detectability. Honest miners have a small
-    false-positive probability.
+    detected with probability
+    `detector_sensitivity * detectability * (0.5 + 0.5 * strength)`.
+    `detectability` comes from the attack's config override when provided,
+    otherwise from `attacks.DETECTABILITY`. `strength` is a linear 0.5x..1.0x
+    detector-effectiveness multiplier; it does not change miner quality.
+    Honest miners have a small false-positive probability.
     """
     for miner in miners:
         miner.detected = False
         if round_index < config.immunity_rounds:
             continue
         if miner.is_attacker:
-            detectability = DETECTABILITY.get(miner.role, 0.5)
-            probability = config.detector_sensitivity * detectability * (
-                0.5 + 0.5 * miner.strength
+            detectability = _attack_detectability(miner)
+            probability = _clip(
+                config.detector_sensitivity
+                * detectability
+                * (0.5 + 0.5 * _clip(miner.strength))
             )
         else:
             probability = config.detector_sensitivity * 0.01
@@ -89,30 +100,81 @@ def compute_rewards(
     consensus: list[float],
     miners: list[Miner],
     config: SubnetConfig,
+    horizon_rounds: int | None = None,
 ) -> tuple[list[float], float]:
-    """Return gross rewards and attacker ROI.
+    """Return gross rewards and attack ROI.
 
-    Gross rewards are the normalized consensus weights. Net reward subtracts a
-    per-UID registration cost from attackers only; that is the simplest way to
-    express the economic hurdle a Sybil must clear.
+    Gross rewards are normalized consensus weights with an optional
+    stake-weighted emission overlay:
+
+        factor_j = (1 - w) + w * n * stake_j / sum(stake)
+        gross_j  = normalize(consensus_j * factor_j)
+
+    `w = config.miner_stake_weight` (default 1.0). With equal miner stakes every
+    factor is 1.0; with w = 0.0 miner stake is ignored. If all consensus weights
+    are zero (or all effective weights are zero), gross rewards are all zero and
+    no miner is paid.
+
+    Registration cost is a one-time cost at entry, amortized over the simulation
+    horizon. The gross reward shares above sum to 1 per round; the total reward
+    pool over the whole horizon is 1 abstract unit, so each round allocates
+    1 / horizon_rounds of it. Net attacker reward is not clipped at zero: an
+    attacker that earns less than its registration cost has a negative ROI,
+    down to -1.0 (-100%). With ROI defined as
+    (horizon gross - one-time cost) / one-time cost, 0 is break-even and 1.0
+    means a 100% return.
     """
-    gross = [max(0.0, value) for value in consensus]
-    total = sum(gross)
-    if total > 0:
-        gross = [value / total for value in gross]
+    if len(consensus) != len(miners):
+        raise ValueError("consensus length must match miners")
+    n_miners = len(miners)
+    base = [max(0.0, float(value)) for value in consensus]
+    total = sum(base)
+    if total <= 0:
+        gross = [0.0] * n_miners
+    else:
+        base = [value / total for value in base]
+        weight = config.miner_stake_weight
+        if weight > 0 and n_miners > 0:
+            stakes = [max(0.0, float(miner.stake)) for miner in miners]
+            total_stake = sum(stakes)
+            if total_stake <= 0:
+                gross = [0.0] * n_miners
+            else:
+                weighted = [
+                    base[j]
+                    * (
+                        (1.0 - weight)
+                        + weight * n_miners * (stakes[j] / total_stake)
+                    )
+                    for j in range(n_miners)
+                ]
+                weighted_total = sum(weighted)
+                gross = (
+                    [value / weighted_total for value in weighted]
+                    if weighted_total > 0
+                    else [0.0] * n_miners
+                )
+        else:
+            gross = base
 
     attackers = [m for m in miners if m.is_attacker]
-    if attackers:
-        total_cost = config.registration_cost * len(attackers)
-        net_attacker = sum(
-            max(0.0, gross[m.uid] - config.registration_cost) for m in attackers
-        )
-        if total_cost > 0:
-            roi = net_attacker / total_cost
-        else:
-            roi = 1.0 if net_attacker > 0 else 0.0
+    if not attackers:
+        return gross, 0.0
+
+    horizon = int(horizon_rounds if horizon_rounds is not None else config.rounds)
+    if horizon < 1:
+        raise ValueError("horizon_rounds must be >= 1")
+    per_round_pool = 1.0 / horizon
+    per_round_cost = config.registration_cost / horizon
+    total_round_cost = per_round_cost * len(attackers)
+    net_attacker = sum(
+        gross[m.uid] * per_round_pool - per_round_cost for m in attackers
+    )
+    if total_round_cost > 0:
+        roi = net_attacker / total_round_cost
     else:
-        roi = 0.0
+        attacker_gross = sum(gross[m.uid] for m in attackers)
+        roi = 1.0 if attacker_gross > 0 else 0.0
     return gross, roi
 
 
@@ -125,7 +187,8 @@ def compute_round_metrics(
     attack_roi: float,
 ) -> RoundMetrics:
     total_reward = sum(gross_rewards)
-    if total_reward <= 0:
+    nobody_paid = total_reward <= 0
+    if nobody_paid:
         total_reward = 1.0
     attackers = [m for m in miners if m.is_attacker]
     honest = [m for m in miners if not m.is_attacker]
@@ -155,4 +218,5 @@ def compute_round_metrics(
         false_positive_rate=false_positive_rate,
         attack_roi=attack_roi,
         total_detected=detected_attackers + detected_honest,
+        nobody_paid=nobody_paid,
     )

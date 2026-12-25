@@ -15,6 +15,12 @@ python3 scripts/check_gate.py reports/redteam/result.json --preset balanced
 # One command: attach the verdict and fail the job.
 python3 -m redteam run --config subnet.toml --out reports/redteam \
   --gate-preset balanced --fail-on-gate
+
+# Design comparison: 20 seeds give a cross-seed range, not round noise.
+python3 -m redteam run --config subnet.toml --out reports/redteam_20seeds --seeds 20
+
+# One-at-a-time sensitivity sweep.
+python3 -m redteam sensitivity --config subnet.toml --out reports/sensitivity --rounds 200
 ```
 
 The first command writes `result.json` and a self-contained `report.html`. The
@@ -30,11 +36,51 @@ from redteam.simulator import run_simulation
 config = load_config("subnet.toml")
 result = run_simulation(config, rounds=200, seed=42)
 print(result.summary["attacker_reward_share"]["mean"])
+print(result.summary["ci_scope"])          # "round-to-round"
+
+# Multi-seed: cross-seed uncertainty over seeds 42..61
+multi = run_simulation(config, rounds=200, seed=42, seeds=20)
+print(multi.summary["ci_scope"])           # "cross-seed"
+print(multi.to_dict()["seed_summaries"][0])
 ```
 
 `run_simulation` returns a `SimulationResult`. `result.to_dict()` is the same
 JSON written by the CLI. No global state, no network, no hidden randomness
 outside the seed.
+
+### Measured per-attack parameters
+
+The gap Issue #1 named is that the simulator never runs a subnet's scoring code.
+`redteam calibrate --measured FILE` narrows it by importing per-attack parameters
+measured elsewhere (for example, payouts produced by
+[Incentive CI](https://github.com/swiftbotlabs/incentive-ci)). Accepted shapes:
+
+```json
+{"lazy": {"quality_multiplier": 0.40, "detectability": 0.30}}
+```
+
+```json
+{"attacks": {"plagiarist": {"quality_multiplier": 0.90, "detectability": 0.80}}}
+```
+
+```json
+[{"type": "sybil", "quality_multiplier": 0.50, "detectability": 0.35, "strength": 0.60}]
+```
+
+Rules:
+
+- `quality_multiplier` must be finite and `>= 0`;
+- `detectability` must be in `[0, 1]`;
+- `strength` is optional and must be in `[0, 1]`;
+- an unknown attack type is a config error (exit code `2`);
+- values are merged onto the matching `[[attacks]]` entry after snapshot
+  calibration and validated by `SubnetConfig.from_dict`;
+- the calibration summary records the overridden attack types in
+  `measured_overrides`.
+
+The measured parameter is still an exogenous assumption. This mechanism makes
+the assumption empirical; it does not turn the simulator into the subnet's own
+scoring code.
 
 ### 3. GitHub Action
 
@@ -145,14 +191,27 @@ operator's identity.
 
 `result.json` contains:
 
-- `config`: the resolved config, including stake source and assignment;
-- `summary`: mean and 95% bootstrap interval for each metric;
-- `rounds`: per-round metrics;
-- `per_attack`: final-round share and detection by role;
+- `config`: the resolved config, including `miner_stake_weight`, stake source,
+  assignment, and per-attack parameter overrides;
+- `summary`: mean for each metric, `ci_scope` (`round-to-round` or
+  `cross-seed`), `ci_method`, `seeds`, `seed_count`, and the matching 95% range;
+  single-seed runs include `ci_scope = "round-to-round"`, multi-seed runs add
+  `seed_min` / `seed_max` / `seed_std`;
+- `rounds`: per-round metrics, each with `nobody_paid`;
+- `seed_summaries` (multi-seed only): one entry per seed with per-seed means;
+- `per_attack`: `mean_detection_rate` over all rounds plus the last-round
+  `final_reward_share_of_subnet`, `final_detection_rate`, and related fields;
 - `miners`, `validators`: the generated population, including each miner's
-  `final_reward`;
+  `detectability`, `quality_multiplier`, and `final_reward`;
+- `payout_status` in `summary`: `"paid"` or `"nobody paid"`, with
+  `nobody_paid_rounds` / `nobody_paid_seeds`;
 - `gate` (optional): preset name, pass/fail, failed count, thresholds, and one
   check per metric when `--gate-preset` is used.
+
+ROI semantics: `attack_roi` is horizon return on the one-time registration cost.
+`0` = break-even, `1.0` = 100% return, negative = loss down to `-1.0`. Older
+v0.3.0 results are not directly comparable because they clipped net reward at zero
+and charged registration cost every round.
 
 The schema is plain JSON with no custom encoder. Downstream tools can read it
 with any JSON parser. `report.html` embeds the same data and has no external
@@ -165,5 +224,8 @@ network dependency.
 - No wallet and no testnet TAO. The core demo runs on a clean Python install.
 - Not chain-exact. The model is a transparent approximation of Yuma-style
   stake-weighted consensus, not the runtime's integer arithmetic.
+- Not a scoring-code runner. Measured `--measured` parameters import an external
+  harness's findings; they do not execute the subnet's scoring code inside the
+  simulator.
 - Point-in-time. A snapshot is a single block. Re-export before making a claim
   about current mainnet behavior.

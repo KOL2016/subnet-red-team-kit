@@ -30,6 +30,12 @@ class AttackSpec:
     type: str
     count: int
     strength: float = 0.7
+    quality_multiplier: float | None = None
+    detectability: float | None = None
+
+    @property
+    def uses_measured_overrides(self) -> bool:
+        return self.quality_multiplier is not None or self.detectability is not None
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,7 @@ class SubnetConfig:
     validator_noise: float = 0.05
     detector_sensitivity: float = 0.7
     registration_cost: float = 0.002
+    miner_stake_weight: float = 1.0
     miner_stakes: tuple[float, ...] = field(default_factory=tuple)
     validator_stakes: tuple[float, ...] = field(default_factory=tuple)
     stake_source: str = ""
@@ -110,6 +117,8 @@ class SubnetConfig:
             raise ConfigError("detector_sensitivity must be between 0 and 1")
         if self.registration_cost < 0:
             raise ConfigError("registration_cost must be >= 0")
+        if not 0 <= self.miner_stake_weight <= 1:
+            raise ConfigError("miner_stake_weight must be between 0 and 1")
         if self.miner_stakes:
             if len(self.miner_stakes) != self.num_miners:
                 raise ConfigError(
@@ -148,6 +157,26 @@ class SubnetConfig:
                 raise ConfigError(f"attack {attack.type!r} count must be >= 1")
             if not 0 <= attack.strength <= 1:
                 raise ConfigError(f"attack {attack.type!r} strength must be between 0 and 1")
+            if attack.quality_multiplier is not None:
+                if (
+                    isinstance(attack.quality_multiplier, bool)
+                    or not isinstance(attack.quality_multiplier, (int, float))
+                    or not math.isfinite(attack.quality_multiplier)
+                    or attack.quality_multiplier < 0
+                ):
+                    raise ConfigError(
+                        f"attack {attack.type!r} quality_multiplier must be a finite number >= 0"
+                    )
+            if attack.detectability is not None:
+                if (
+                    isinstance(attack.detectability, bool)
+                    or not isinstance(attack.detectability, (int, float))
+                    or not math.isfinite(attack.detectability)
+                    or not 0 <= attack.detectability <= 1
+                ):
+                    raise ConfigError(
+                        f"attack {attack.type!r} detectability must be between 0 and 1"
+                    )
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -166,12 +195,27 @@ class SubnetConfig:
             "validator_noise": self.validator_noise,
             "detector_sensitivity": self.detector_sensitivity,
             "registration_cost": self.registration_cost,
+            "miner_stake_weight": self.miner_stake_weight,
             "stake_source": self.stake_source,
             "stake_assignment": self.stake_assignment,
             "consensus": self.consensus,
             "collusion_boost": self.collusion_boost,
             "attacks": [
-                {"type": a.type, "count": a.count, "strength": a.strength}
+                {
+                    "type": a.type,
+                    "count": a.count,
+                    "strength": a.strength,
+                    **(
+                        {"quality_multiplier": a.quality_multiplier}
+                        if a.quality_multiplier is not None
+                        else {}
+                    ),
+                    **(
+                        {"detectability": a.detectability}
+                        if a.detectability is not None
+                        else {}
+                    ),
+                }
                 for a in self.attacks
             ],
         }
@@ -229,9 +273,31 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         if not isinstance(count, int):
             raise ConfigError(f"attack {attack_type!r} count must be an integer")
         strength = item.get("strength", 0.7)
-        if not isinstance(strength, (int, float)):
+        if not isinstance(strength, (int, float)) or isinstance(strength, bool):
             raise ConfigError(f"attack {attack_type!r} strength must be a number")
-        attacks.append(AttackSpec(attack_type, count, float(strength)))
+        quality_multiplier = item.get("quality_multiplier")
+        if quality_multiplier is not None and (
+            not isinstance(quality_multiplier, (int, float))
+            or isinstance(quality_multiplier, bool)
+        ):
+            raise ConfigError(
+                f"attack {attack_type!r} quality_multiplier must be a number"
+            )
+        detectability = item.get("detectability")
+        if detectability is not None and (
+            not isinstance(detectability, (int, float))
+            or isinstance(detectability, bool)
+        ):
+            raise ConfigError(f"attack {attack_type!r} detectability must be a number")
+        attacks.append(
+            AttackSpec(
+                attack_type,
+                count,
+                float(strength),
+                float(quality_multiplier) if quality_multiplier is not None else None,
+                float(detectability) if detectability is not None else None,
+            )
+        )
 
     miner_stakes = _as_float_list(raw, "miner_stakes")
     validator_stakes = _as_float_list(raw, "validator_stakes")
@@ -256,6 +322,7 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         validator_noise=_as_float(raw, "validator_noise", 0.05),
         detector_sensitivity=_as_float(raw, "detector_sensitivity", 0.7),
         registration_cost=_as_float(raw, "registration_cost", 0.002),
+        miner_stake_weight=_as_float(raw, "miner_stake_weight", 1.0),
         miner_stakes=tuple(miner_stakes),
         validator_stakes=tuple(validator_stakes),
         stake_source=str(raw.get("stake_source", "")),
@@ -303,6 +370,8 @@ quality_std = 0.12
 validator_noise = 0.05
 detector_sensitivity = 0.70
 registration_cost = 0.002
+# 1.0 = fully stake-weighted emission split; 0.0 = validator-consensus only.
+miner_stake_weight = 1.0
 consensus = "weighted_median"
 collusion_boost = 0.25
 
@@ -310,6 +379,9 @@ collusion_boost = 0.25
 type = "lazy"
 count = 8
 strength = 0.60
+# Optional measured overrides (defaults come from attacks.py):
+# quality_multiplier = 0.45
+# detectability = 0.55
 
 [[attacks]]
 type = "plagiarist"

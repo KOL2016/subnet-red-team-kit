@@ -19,6 +19,10 @@ ROLE_LABELS = {
     "weight_copier": "weight copier",
 }
 
+# Default per-attack parameters. A config's [[attacks]] entry can override
+# either value (e.g. with measured numbers from a scoring replay); `strength`
+# is separate and only scales the detection probability linearly from 0.5x to
+# 1.0x of `detectability`.
 DETECTABILITY = {
     "lazy": 0.55,
     "plagiarist": 0.85,
@@ -105,7 +109,17 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
         )
         for i in range(attack.count):
             base_quality = _honest_quality(config, rng)
-            quality = _clip(base_quality * QUALITY_MULTIPLIER[attack.type])
+            quality_multiplier = (
+                attack.quality_multiplier
+                if attack.quality_multiplier is not None
+                else QUALITY_MULTIPLIER[attack.type]
+            )
+            detectability = (
+                attack.detectability
+                if attack.detectability is not None
+                else DETECTABILITY[attack.type]
+            )
+            quality = _clip(base_quality * quality_multiplier)
             if attacker_pool is not None:
                 # Real snapshot stakes already encode Sybil splitting and
                 # colluder concentration. Do not apply synthetic multipliers.
@@ -125,6 +139,8 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                     stake=stake,
                     strength=attack.strength,
                     group=(i % 3) if attack.type == "colluder" else None,
+                    detectability=detectability,
+                    quality_multiplier=quality_multiplier,
                 )
             )
             uid += 1

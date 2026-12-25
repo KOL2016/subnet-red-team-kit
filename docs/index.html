@@ -140,12 +140,12 @@
         <div class="card"><div class="num">3</div><h3>Gate the result</h3><p>Read <code>result.json</code> in CI and fail the build when attacker share, capture ratio, detection rate, or attack ROI crosses a named preset: <code>permissive</code>, <code>balanced</code>, or <code>strict</code>.</p></div>
       </div>
       <div class="metrics">
-        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">20.46%</div><div class="hint">mean across 200 rounds</div></div>
-        <div class="metric teal"><div class="label">Honest reward share</div><div class="value">79.54%</div><div class="hint">complement of attacker share</div></div>
-        <div class="metric"><div class="label">Capture ratio</div><div class="value">0.504×</div><div class="hint">reward share / UID share</div></div>
-        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">3.326×</div><div class="hint">net reward / registration cost</div></div>
+        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">45.19%</div><div class="hint">mean across 200 rounds</div></div>
+        <div class="metric teal"><div class="label">Honest reward share</div><div class="value">54.81%</div><div class="hint">complement of attacker share</div></div>
+        <div class="metric"><div class="label">Capture ratio</div><div class="value">1.112×</div><div class="hint">reward share / UID share</div></div>
+        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">7.690×</div><div class="hint">horizon return on one-time cost</div></div>
       </div>
-      <div class="note">Demo config: 64 miners, 16 validators, 26 attackers. The attack is still profitable after modeled registration cost, even though attackers capture less reward per UID than honest miners. That tension is exactly what the tool is meant to surface.</div>
+      <div class="note">Demo config (v0.3.1, seed 42, miner stake weighted): 64 miners, 16 validators, 26 attackers. Across 20 seeds attacker share averages 43.72% with a 95% cross-seed range of 40.75%–47.83%. The attack is still profitable after modeled registration cost. That tension is exactly what the tool is meant to surface.</div>
     </div>
   </section>
 
@@ -154,15 +154,15 @@
       <h2>Calibrated on a real subnet, not a toy.</h2>
       <p class="sub">The included snapshot is a read-only export from Bittensor mainnet subnet 8 at block 9,678,454: 128 nonzero-stake miners, 16 validators, and an extreme stake curve. The simulator keeps the observed stake vectors and adds 26 attacker miners.</p>
       <div class="metrics">
-        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">8.67%</div><div class="hint">20.31% of miner UIDs</div></div>
-        <div class="metric"><div class="label">Capture ratio</div><div class="value">0.427×</div><div class="hint">under-rewarded per UID</div></div>
+        <div class="metric red"><div class="label">Attacker reward share</div><div class="value">28.92%</div><div class="hint">seed 42 · 20.31% of miner UIDs</div></div>
+        <div class="metric"><div class="label">Capture ratio</div><div class="value">1.424×</div><div class="hint">over-rewarded per UID on seed 42</div></div>
         <div class="metric teal"><div class="label">Detection rate</div><div class="value">39.87%</div><div class="hint">mean across 200 rounds</div></div>
-        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">1.068×</div><div class="hint">still above break-even</div></div>
+        <div class="metric orange"><div class="label">Attack ROI</div><div class="value">4.561×</div><div class="hint">seed 42 · one-time cost</div></div>
       </div>
       <div class="preview">
-        <img src="case-subnet8-metrics.png" alt="Bar charts comparing attacker reward share, attack ROI, and detection rate across three real subnet 8 scenarios and one synthetic control.">
+        <img src="case-subnet8-metrics-v031.png" alt="Bar charts comparing attacker reward share, attack ROI, and detection rate across three real subnet 8 scenarios and one synthetic control (v0.3.1, seed 42).">
       </div>
-      <div class="note"><b>The useful result is the mismatch.</b> Attackers capture less reward per UID than honest miners, yet the modeled attack still returns 1.068× after registration cost. A strict gate passes share and capture checks but fails detection and ROI. That is the review conversation this tool is built to start.</div>
+      <div class="note"><b>The real finding is seed sensitivity.</b> v0.3.1 weights rewards by miner stake. Seed 42 is not typical: across 20 seeds attacker share averages 10.81% with a 95% cross-seed range of 0.41%–34.87%, because shuffling roles over subnet 8's heavy-tailed miner stake occasionally hands a large stake to an attacker. The pre-fix chart above predates this correction; the full regenerated tables are in the case study.</div>
       <p class="sub" style="margin-top:18px"><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/case-study-subnet8.md">Read the full case study, method, sensitivity checks, and reproduction commands →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/ci-gate.md">CI gate presets, exit codes, and adoption checklist →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interactions.md">Combined-attack matrix and interaction verdicts →</a><br><a href="https://github.com/KOL2016/subnet-red-team-kit/blob/master/docs/interoperability.md">Snapshot schema, Python API, and GitHub Action guide →</a></p>
     </div>
   </section>
@@ -188,8 +188,8 @@
       <p class="sub">A single-role run says what one attacker costs. The interaction lab holds the attacker budget fixed at 12 UIDs, runs each role alone and then 6 + 6, and compares reward share per attacker. That makes “the whole is worse than the parts” a measurable claim.</p>
       <div class="grid3">
         <div class="card"><h3>Fixed budget</h3><p>Every scenario uses 12 attacker UIDs. Combined scenarios split 6 + 6, so a higher combined share is not just a larger attacker population.</p></div>
-        <div class="card"><h3>Sybil + colluder</h3><p><b>+0.0314 pp</b> per attacker versus the weighted additive expectation. Labelled super-additive (weak): directional, not a large structural effect.</p></div>
-        <div class="card"><h3>Plagiarist + spammer</h3><p><b>-0.0103 pp</b> per attacker. Labelled additive (weak): the roles compose without a large synergy or interference.</p></div>
+        <div class="card"><h3>Sybil + colluder</h3><p><b>+1.8136 pp</b> per attacker versus the weighted additive expectation. Labelled super-additive (clear) after the v0.3.1 miner-stake fix.</p></div>
+        <div class="card"><h3>Plagiarist + spammer</h3><p><b>+1.2375 pp</b> per attacker. Labelled super-additive (clear) under the stake-aware model.</p></div>
       </div>
       <div class="note">Demo config, seed 42, 200 rounds. These are model results, not chain measurements. The lab reports direction and relative size, not a guarantee of mainnet behavior.</div>
     </div>
@@ -213,9 +213,9 @@
       <h2>From one command to a team workflow.</h2>
       <p class="sub">The MVP is deliberately narrow. Each step below adds a capability a subnet team already pays for elsewhere: calibration, comparison, and audit evidence.</p>
       <div class="grid3">
-        <div class="card"><div class="num">1</div><h3>v0.2 · Calibrate and gate (landed)</h3><p>Read-only metagraph export, snapshot normalization, config calibration, a real subnet 8 case study, policy presets, a combined-attack lab, and a CI action. Next: policy packs and a documented metrics-to-design mapping.</p></div>
-        <div class="card"><div class="num">2</div><h3>v0.3 · Compare</h3><p>Hosted run history and side-by-side design comparison, plus a GitHub App check that comments the delta on every pull request.</p></div>
-        <div class="card"><div class="num">3</div><h3>v0.4 · Audit</h3><p>Team permissions, signed audit exports, and a public benchmark index of incentive designs. The report becomes evidence, not just a chart.</p></div>
+        <div class="card"><div class="num">1</div><h3>v0.2–v0.3.1 · Calibrate, gate, correct (landed)</h3><p>Read-only metagraph export, snapshot calibration, policy presets, interaction lab, CI action, live testnet bridge, and v0.3.1: six model fixes from the external trial, measured per-attack inputs, cross-seed uncertainty, and sensitivity sweep.</p></div>
+        <div class="card"><div class="num">2</div><h3>v0.4 · Compare</h3><p>Hosted run history and side-by-side design comparison, plus a GitHub App check that comments the delta on every pull request.</p></div>
+        <div class="card"><div class="num">3</div><h3>Later · Audit</h3><p>Team permissions, signed audit exports, and a public benchmark index of incentive designs. The report becomes evidence, not just a chart.</p></div>
       </div>
     </div>
   </section>
@@ -255,14 +255,14 @@ python3 -m redteam calibrate \
   --out examples/subnet8_calibrated.json</pre>
         <div class="card">
           <h3>What is in the box</h3>
-          <p style="margin-bottom:10px">Config validation, six attacker roles, stake-weighted consensus, bootstrap confidence intervals, JSON + self-contained HTML, three gate presets, a 12-attacker interaction lab, 39 tests, and a real subnet 8 case study.</p>
+          <p style="margin-bottom:10px">Config validation, six attacker roles, row-normalized stake-weighted consensus, miner-stake overlay, cross-seed uncertainty, sensitivity sweep, measured per-attack inputs, JSON + self-contained HTML, three gate presets, a 12-attacker interaction lab, 72 tests, and a real subnet 8 case study.</p>
           <p style="margin-bottom:10px"><b>Runtime:</b> Python standard library only. The optional exporter is the only component that imports the Bittensor SDK.</p>
           <p style="margin-bottom:10px"><b>Model boundary:</b> a transparent approximation of Yuma-style consensus, not a bit-exact replica of mainnet.</p>
           <p><b>Data path:</b> read-only metagraph export → normalized snapshot → calibrated config → report. No wallet and no chain writes.</p>
         </div>
       </div>
       <div class="preview">
-        <img src="report-preview.png" alt="Subnet Red Team Kit HTML report showing a CI gate verdict, attacker reward share, capture ratio, Gini, detection rate, and top leaking UIDs.">
+        <img src="report-preview-v031.png" alt="Subnet Red Team Kit v0.3.1 HTML report showing a CI gate verdict, attacker reward share, capture ratio, Gini, detection rate, and top leaking UIDs.">
       </div>
     </div>
   </section>

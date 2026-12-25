@@ -3,16 +3,17 @@
 **Adversarial testing and a CI gate for Bittensor-style subnet incentive mechanisms.**
 
 - Repository: https://github.com/KOL2016/subnet-red-team-kit
-- Release: https://github.com/KOL2016/subnet-red-team-kit/releases/tag/v0.2.0
+- Releases: https://github.com/KOL2016/subnet-red-team-kit/releases
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Hackathon: https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackathon (Track 2 — Developer Tools & Infrastructure)
 - Demo site: https://kol2016.github.io/subnet-red-team-kit/
-- Demo video: https://kol2016.github.io/subnet-red-team-kit/demo.mp4
-- Short pitch: https://github.com/KOL2016/subnet-red-team-kit/blob/master/PITCH.md
+- Demo video (v0.2-era recording): https://kol2016.github.io/subnet-red-team-kit/demo.mp4
+- Short pitch: [PITCH.md](PITCH.md)
 - 2:30 pitch script: [PITCH-2MIN.md](PITCH-2MIN.md)
-- 2:30 pitch video: https://kol2016.github.io/subnet-red-team-kit/pitch-2min.mp4
-- 2:42 Chinese pitch, self-recorded with English subtitles: https://kol2016.github.io/subnet-red-team-kit/pitch-zh-2min.mp4
+- 2:30 pitch video (v0.2-era recording): https://kol2016.github.io/subnet-red-team-kit/pitch-2min.mp4
+- 2:42 Chinese pitch, self-recorded with English subtitles (v0.2-era): https://kol2016.github.io/subnet-red-team-kit/pitch-zh-2min.mp4
 
-Judge quickstart — no wallet, no testnet TAO:
+Judge quickstart — no wallet, no testnet TAO, no install:
 
 ```bash
 python3 -m redteam run --config examples/subnet_a.toml --out reports/judge --gate-preset permissive
@@ -26,11 +27,19 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> Status: v0.3 (2026-12-24 update) for the 2026 Bittensor Global Hackathon, Track 2 (Developer Tools & Infrastructure). The core simulator stays dependency-free; an optional exporter reads a real metagraph snapshot (verified on `bittensor 11.3.17`, including root `netuid = 0` and live `test` subnets), and public subnet 8 + testnet case studies are included. Checkpoint #2 delivered three CI gate presets, a 12-attacker interaction lab, a composite GitHub Action, and a report with a gate verdict and top leaking UIDs. The model is a transparent approximation, not a bit-exact replica of mainnet consensus.
+> **Current version: 0.3.1 (2026-12-25).** This release responds in full to the first external trial, [Issue #1 — external trial, Swift Bot Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1). The test suite grew from 52 to **72 tests**, all offline. The model is still a transparent approximation, not a bit-exact replica of mainnet consensus.
 >
-> **What is new in v0.3 (2026-12-24):** fixed a root-subnet `netuid = 0` `UnitMismatchError` crash in `scripts/export_metagraph.py`; added `emission` export plus `emission_gini` / `emission_nonzero_count` summary fields (reveals validator emission concentration when `incentive` is `0.0` at inter-epoch blocks); added opt-in `redteam calibrate --include-zero-stake-miners` for testnet subnets whose non-permit UIDs carry zero on-chain stake (clearly labeled in `stake_source`; `>= 3` staked-validator floor preserved); added a live multi-subnet testnet case study ([`docs/case-study-testnet.md`](docs/case-study-testnet.md)) with browser-openable HTML reports, and grew the offline test suite from 39 to **52 tests**.
+> **What is new in v0.3.1**
+> - **Consensus math:** validator rows are normalized to sum to 1 before the median; an all-zero result returns zeros and the run reports `nobody paid` instead of paying everyone equally.
+> - **Miner stake matters:** miner stake now scales rewards, controlled by `miner_stake_weight` (default `1.0`; `0.0` recovers pure validator-consensus accounting).
+> - **Honest ROI:** registration cost is charged once and amortized over the run; negative ROI is reported (down to `-1.0`), and ROI semantics are now explicit: `0` = break-even, `1.0` = 100% return.
+> - **Per-attack measured parameters:** each attack can override `quality_multiplier` and `detectability`, and `redteam calibrate --measured FILE` imports measured values from an external scoring harness.
+> - **Honest uncertainty:** `redteam run --seeds N` runs multiple seeds and reports the cross-seed percentile range, instead of treating round-to-round noise as design uncertainty.
+> - **Sensitivity sweep:** `redteam sensitivity --config ...` varies registration cost, detector sensitivity, attacker share, and colluding-validator fraction one at a time.
+> - **Console detection reporting:** per-attack `detected=` is the mean over all rounds, not the last round.
+> - **Docs and numbers regenerated:** all demo, subnet 8, testnet, sensitivity, and interaction numbers were recomputed on the corrected model. Old recordings remain labelled v0.2-era.
 
-Checkpoint #2 notes: [`docs/checkpoint2.md`](docs/checkpoint2.md).
+Checkpoint #2 notes: [`docs/checkpoint2.md`](docs/checkpoint2.md). New in v0.3.0: live testnet bridge fixes and the [testnet case study](docs/case-study-testnet.md).
 
 ---
 
@@ -45,7 +54,7 @@ Bittensor subnets compete on incentive design. A subnet's emission curve, valida
 - spam miners that flood the candidate pool;
 - validators that copy another validator's weights instead of evaluating.
 
-There is currently no lightweight, offline tool that lets a subnet team ask "what happens if 20% of my miners are Sybils?" and get a number they can compare across designs. This project is that tool.
+There is no lightweight, offline tool that lets a subnet team ask "what happens if 20% of my miners are Sybils?" and get a number they can compare across designs. This project is that tool.
 
 ---
 
@@ -59,13 +68,19 @@ cd subnet-red-team-kit
 # 1. Inspect supported attacks
 python3 -m redteam list-attacks
 
-# 2. Run the included demo config and attach a permissive gate verdict
+# 2. Run the included demo config with a permissive gate verdict
 python3 -m redteam run \
   --config examples/subnet_a.toml \
   --out reports/demo \
   --gate-preset permissive
 
-# 3. Open the report
+# 3. Optional: run 20 seeds for a cross-seed uncertainty range
+python3 -m redteam run \
+  --config examples/subnet_a.toml \
+  --out reports/demo_20seeds \
+  --seeds 20
+
+# 4. Open the report
 open reports/demo/report.html        # macOS
 xdg-open reports/demo/report.html    # Linux
 start reports\demo\report.html       # Windows
@@ -84,17 +99,11 @@ Run the tests:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite currently has 52 tests: config validation, consensus, determinism,
-bounded metrics, gate presets and boundaries, interaction matrix, report
-self-containment and content, CLI output, snapshot parsing, calibration, plus
-mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes,
-`emission` summary fields, and opt-in zero-stake miner calibration (all runnable
-offline without `bittensor` installed).
+The suite currently has **72 tests**, all runnable offline: config validation, consensus row normalization and all-zero handling, miner-stake accounting, negative ROI and one-time registration cost, per-attack measured overrides, multi-seed uncertainty, sensitivity sweep, gate presets and boundaries, interaction matrix, report self-containment and content, CLI output, snapshot parsing, calibration, plus mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes, `emission` summary fields, and opt-in zero-stake miner calibration.
 
 ### Real snapshot path (optional)
 
-The core workflow does not need a chain. To calibrate against a real subnet, use
-the optional Bittensor SDK exporter:
+The core workflow does not need a chain. To calibrate against a real subnet, use the optional Bittensor SDK exporter:
 
 ```bash
 # One-time export dependency
@@ -113,19 +122,19 @@ python3 -m redteam calibrate \
   --rounds 200 \
   --seed 42
 
-# 4. Run the calibrated simulation
+# 4. Optionally import measured attacker parameters from an external harness
+python3 -m redteam calibrate \
+  --snapshot examples/snapshot_subnet8.json \
+  --out examples/subnet8_measured.json \
+  --measured measured_attacks.json
+
+# 5. Run the calibrated simulation
 python3 -m redteam run \
   --config examples/subnet8_calibrated.json \
   --out reports/case_subnet8
 ```
 
-See [`docs/interoperability.md`](docs/interoperability.md) for the snapshot
-schema, Python API, and GitHub Action contract,
-[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md) for the 2026-12-08 mainnet
-subnet 8 result and sensitivity checks, and
-[`docs/case-study-testnet.md`](docs/case-study-testnet.md) for the 2026-12-24 live
-`test` netuid 0/1/4/6 + `finney` root 0/8-1 cases (with zero-stake miner mode and
-`emission_gini` findings).
+See [`docs/interoperability.md`](docs/interoperability.md) for the snapshot schema, measured-parameter format, Python API, and GitHub Action contract; [`docs/external-trials.md`](docs/external-trials.md) for the Swift Bot Labs trial and its resolution; [`docs/case-study-subnet8.md`](docs/case-study-subnet8.md) for the corrected subnet 8 results and seed spread; and [`docs/case-study-testnet.md`](docs/case-study-testnet.md) for the testnet cases.
 
 ---
 
@@ -133,38 +142,39 @@ subnet 8 result and sensitivity checks, and
 
 `redteam run` writes two files:
 
-- `result.json` — full configuration, round-by-round metrics, per-attack breakdown, miner and validator populations, and (when `--gate-preset` is used) a gate verdict.
+- `result.json` — full configuration, round-by-round metrics, per-attack breakdown, miner and validator populations, uncertainty metadata, and (when `--gate-preset` is used) a gate verdict.
 - `report.html` — a self-contained HTML report with inline CSS and SVG. No CDN, no JavaScript, no external assets. It opens offline.
 
-The report includes a gate verdict, a "what stands out" panel, the top attacker
-UIDs by reward, the per-role breakdown, and the policy preset table. The console
-also prints a summary with 95% bootstrap confidence intervals.
+The report includes a gate verdict, a payout banner when nobody is paid, a "what stands out" panel, the top attacker UIDs by reward, the per-role breakdown with mean detection rate over all rounds, per-attack parameter overrides, and the policy preset table.
 
-Example output from the demo config:
+Example output from the demo config (v0.3.1, seed 42, 200 rounds):
 
-```
+```text
 Subnet: demo-subnet-a
-Rounds: 200   Miners: 64   Validators: 16
+Rounds: 200   Miners: 64   Validators: 16   Seeds: 1
 Attackers: 26   Honest: 38
+Uncertainty: round-to-round bootstrap (800 resamples, single seed)
 ----------------------------------------------------------------
-attacker_reward_share      0.2046   95% CI [0.1993, 0.2095]
-honest_reward_share        0.7954   95% CI [0.7898, 0.8002]
-capture_ratio              0.5036   95% CI [0.4898, 0.5152]
-gini                       0.2997   95% CI [0.2935, 0.3050]
-detection_rate             0.3915   95% CI [0.3731, 0.4083]
-false_positive_rate        0.0078   95% CI [0.0058, 0.0096]
-attack_roi                 3.3261   95% CI [3.2401, 3.4048]
+attacker_reward_share      0.4519   95% round CI [0.4366, 0.4659]
+honest_reward_share        0.5481   95% round CI [0.5323, 0.5616]
+capture_ratio              1.1123   95% round CI [1.0757, 1.1472]
+gini                       0.6661   95% round CI [0.6612, 0.6709]
+detection_rate             0.3915   95% round CI [0.3731, 0.4083]
+false_positive_rate        0.0078   95% round CI [0.0058, 0.0096]
+attack_roi                 7.6897   95% round CI [7.4256, 7.9454]
 ----------------------------------------------------------------
-lazy           uids=  8 reward_share=5.36% detected=37.50%
-plagiarist     uids=  6 reward_share=5.06% detected=66.67%
-sybil          uids= 12 reward_share=9.07% detected=41.67%
+lazy           uids=  8 reward_share=19.56% detected=31.06% (mean over all rounds)
+plagiarist     uids=  6 reward_share=16.09% detected=49.42% (mean over all rounds)
+sybil          uids= 12 reward_share=1.69% detected=39.42% (mean over all rounds)
 ```
+
+With `--seeds 20` the demo gives attacker reward share `43.72%`, 95% cross-seed range `[40.75%, 47.83%]`; the single-seed round CI is narrower than the seed-to-seed range, so use `--seeds 20` when comparing designs.
 
 ## Report preview
 
-![Subnet Red Team Kit demo report](docs/report-preview.png)
+![Subnet Red Team Kit v0.3.1 demo report](docs/report-preview-v031.png)
 
-The important reading: in this configuration, attackers hold about 41% of miner UIDs but capture only about 20% of rewards. The `capture_ratio` of 0.50 says they are under-rewarded relative to their UID share. `attack_roi` of 3.33 says the attack is still profitable after the modeled registration cost. That is the kind of tension a subnet designer needs to see.
+> v0.3.1 report capture (demo config, seed 42, 200 rounds, `permissive` gate). The gate now correctly reports FAIL on attacker share and ROI because the corrected model no longer hides miner-stake rewards; a green badge is not guaranteed.
 
 ---
 
@@ -179,16 +189,15 @@ The important reading: in this configuration, attackers hold about 41% of miner 
 | `spammer` | Miner | High-volume low-quality submissions | Quality multiplier |
 | `weight_copier` | Validator | Copies an honest validator's weights instead of evaluating | `weight_copier_fraction` |
 
+Each attack archetype ships with default `quality_multiplier` and `detectability`, and either can be overridden per attack block in TOML/JSON. `strength` only scales detection probability (`detector_sensitivity × detectability × (0.5 + 0.5 × strength)`); it does not change quality.
+
 Attack types are intentionally small and composable. The goal is not to enumerate every possible exploit; it is to make the common economic failure modes measurable.
 
 ---
 
 ## Combined-attack interaction lab
 
-Single-role runs answer "what does this attacker cost?" They do not answer
-whether two attackers reinforce each other. The interaction lab holds the
-attacker budget fixed at 12 UIDs, runs each role alone and then 6 + 6 together,
-and compares reward share per attacker.
+Single-role runs answer "what does this attacker cost?" They do not answer whether two attackers reinforce each other. The interaction lab holds the attacker budget fixed at 12 UIDs, runs each role alone and then 6 + 6 together, and compares reward share per attacker.
 
 ```bash
 python3 scripts/run_interactions.py \
@@ -196,18 +205,14 @@ python3 scripts/run_interactions.py \
   --out reports/interactions
 ```
 
-It writes `interactions.json` and `interactions.md`. The default matrix on the
-demo config finds:
+It writes `interactions.json` and `interactions.md`. With the v0.3.1 model (miner stake weighted), the demo matrix finds:
 
 | Pair | Expected per attacker | Combined per attacker | Delta | Verdict |
 |---|---:|---:|---:|---|
-| Sybil + colluder | 0.0079 | 0.0082 | +0.0314 pp | super-additive (weak) |
-| Plagiarist + spammer | 0.0064 | 0.0063 | -0.0103 pp | additive (weak) |
+| Sybil + colluder | 0.0186 | 0.0368 | +1.8136 pp | super-additive (clear) |
+| Plagiarist + spammer | 0.0198 | 0.0322 | +1.2375 pp | super-additive (clear) |
 
-The Sybil + colluder pair extracts slightly more per attacker than the weighted
-sum of the single-role runs; the plagiarist + spammer pair is close to additive.
-Both effects are under 10% relative, so treat them as directional signals, not
-large structural effects. See [`docs/interactions.md`](docs/interactions.md).
+Both pairs are now clearly super-additive because role-staked attackers reinforce through stake-weighted consensus. These are model results, not chain measurements; see [`docs/interactions.md`](docs/interactions.md) for the scenario table and method.
 
 ---
 
@@ -227,12 +232,13 @@ immunity_rounds = 10
 colluder_validator_fraction = 0.15
 weight_copier_fraction = 0.15
 
-stake_alpha = 1.6              # heavy-tailed stake distribution
+stake_alpha = 1.6              # power-law tail; lower alpha means more concentration
 quality_mean = 0.65
 quality_std = 0.12
 validator_noise = 0.05
 detector_sensitivity = 0.70
-registration_cost = 0.002      # abstract reward units per attacking UID
+registration_cost = 0.002      # one-time abstract reward units per attacking UID
+miner_stake_weight = 1.0       # 1.0 = miner stake scales rewards; 0.0 = consensus only
 consensus = "weighted_median"  # or "mean"
 collusion_boost = 0.25
 
@@ -240,9 +246,46 @@ collusion_boost = 0.25
 type = "sybil"
 count = 12
 strength = 0.70
+# optional measured overrides:
+# quality_multiplier = 0.55
+# detectability = 0.40
 ```
 
-All fields are validated before a run. Invalid attack names, counts that leave no honest miner, impossible validator fractions, and out-of-range probabilities fail fast with a clear error.
+All fields are validated before a run. Invalid attack names, counts that leave no honest miner, impossible validator fractions, out-of-range probabilities, invalid measured overrides, and `miner_stake_weight` outside `[0, 1]` fail fast with a clear error.
+
+### Measured per-attack overrides
+
+`redteam calibrate --measured FILE` accepts a JSON file in any of these shapes:
+
+```json
+{"lazy": {"quality_multiplier": 0.4, "detectability": 0.3}}
+```
+
+```json
+{"attacks": {"plagiarist": {"quality_multiplier": 0.9, "detectability": 0.8}}}
+```
+
+```json
+[{"type": "sybil", "quality_multiplier": 0.5, "detectability": 0.35, "strength": 0.6}]
+```
+
+The values are merged into the calibrated config and re-validated; unknown attack types exit with code `2`. This is the intended bridge from an external scoring harness such as [Incentive CI](https://github.com/swiftbotlabs/incentive-ci).
+
+---
+
+## Sensitivity sweep
+
+`redteam sensitivity` varies one lever at a time around a base config:
+
+```bash
+python3 -m redteam sensitivity \
+  --config examples/subnet_a.toml \
+  --out reports/sensitivity \
+  --rounds 200 \
+  --seeds 1
+```
+
+It writes `sensitivity.json` and `sensitivity.md`. The four axes are `registration_cost`, `detector_sensitivity`, `attacker_share`, and `colluder_validator_fraction`, each reporting attacker share, capture ratio, detection rate, attack ROI, 95% CI, and balanced-gate status. In the demo config, `registration_cost` at `0.02` turns attack ROI negative (`-0.131x`); the `colluder_validator_fraction` axis is marked inactive because the base config contains no `colluder` miner. Generated example: [`docs/reports/sensitivity/sensitivity.md`](docs/reports/sensitivity/sensitivity.md).
 
 ---
 
@@ -255,22 +298,23 @@ All fields are validated before a run. Invalid attack names, counts that leave n
 | `capture_ratio` | Attacker reward share / attacker UID share | >1 means attackers are over-rewarded per UID |
 | `gini` | Gini coefficient of miner rewards | Concentration and inequality |
 | `consensus_deviation` | Stake-weighted mean absolute deviation from consensus | How much validator scores disagree |
-| `detection_rate` | Detected attackers / all attackers | Detector effectiveness |
-| `false_positive_rate` | Detected honest miners / all honest miners | Cost of over-detection |
-| `attack_roi` | Net attacker reward / modeled registration cost | Whether the attack pays |
+| `detection_rate` | Mean detected attackers / attackers across all rounds | Detector effectiveness |
+| `false_positive_rate` | Mean detected honest miners / honest miners across all rounds | Cost of over-detection |
+| `attack_roi` | `(horizon gross − one-time registration cost) / one-time registration cost` | Whether the attack pays; `0` = break-even, `1.0` = 100% return, negative = loss |
 
-Confidence intervals are bootstrap estimates over rounds. They describe simulation noise, not real-world uncertainty.
+Uncertainty is explicit. `--seeds 1` reports a **round-to-round bootstrap** over 800 resamples of one drawn population, and is labelled as such. `--seeds N` runs `N` consecutive seeds and reports the **cross-seed** 2.5%–97.5% percentile range of per-seed means, plus `seed_min` / `seed_max` / `seed_std`. Round-to-round intervals describe simulation noise only; cross-seed ranges are the right comparison for design choices.
 
 ---
 
 ## How the model works
 
-1. **Population.** Honest miners get quality drawn from a normal distribution. Attackers get role-specific quality multipliers. Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`.
+1. **Population.** Honest miners get quality drawn from a normal distribution. Attackers get role-specific quality multipliers and detectabilities (defaults or per-attack overrides). Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`; lower `stake_alpha` means more concentration.
 2. **Detection.** After the immunity window, each attacker is detected with probability `detector_sensitivity × detectability × (0.5 + 0.5 × strength)`. Honest miners have a small false-positive probability.
 3. **Validator scoring.** Honest validators score quality plus noise. Colluders boost miners in their group and penalize outsiders. Weight copiers copy an honest validator's row with small noise.
-4. **Consensus.** A stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. This is the Yuma-style idea, simplified.
-5. **Accounting.** Gross rewards are the normalized consensus weights. Attackers pay `registration_cost` per UID; `attack_roi` uses net reward over total cost.
-6. **Reporting.** Round metrics are aggregated with bootstrap confidence intervals and rendered to JSON + HTML.
+4. **Consensus.** Each validator row is clipped to non-negative values and normalized to sum to 1 (an all-zero row stays zero). A stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. If total consensus is zero, all rewards are zero and the run reports `nobody paid`.
+5. **Miner stake overlay.** `compute_rewards` combines the consensus share `c_j` with miner stake via `factor_j = (1 − w) + w · n · stake_j / Σ stake`, then renormalizes. `w = miner_stake_weight`; default `1.0`. With equal miner stakes or `w = 0`, this reduces to pure consensus accounting.
+6. **Accounting.** Reward shares are per-round; the total reward pool over the whole horizon is 1 abstract unit, so each round allocates `1 / rounds` of it. Registration cost is paid once and amortized per round. ROI uses cumulative net reward over total registration cost and is not clipped at zero.
+7. **Reporting.** Round metrics are aggregated with the chosen uncertainty method and rendered to JSON + HTML.
 
 The code is deliberately readable. If a judge or a subnet team disagrees with an assumption, they can change one function and rerun.
 
@@ -278,17 +322,14 @@ The code is deliberately readable. If a judge or a subnet team disagrees with an
 
 ## CI gate
 
-The intended production use is a threshold check, not a dashboard. A team can
-add a step like:
+The intended production use is a threshold check, not a dashboard. A team can add a step like:
 
 ```bash
-python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --quiet
+python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --seeds 20 --quiet
 python3 scripts/check_gate.py reports/ci/result.json --preset balanced
 ```
 
-`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a
-named policy, and exits non-zero on failure. That makes incentive regressions
-visible in a pull request instead of after a chain upgrade.
+`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a named policy, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade.
 
 Three presets ship in `redteam/gate.py`:
 
@@ -298,9 +339,7 @@ Three presets ship in `redteam/gate.py`:
 | `balanced` | 0.18 | 1.00 | 0.45 | 2.00 |
 | `strict` | 0.10 | 0.80 | 0.60 | 1.00 |
 
-Pick thresholds that match the subnet's risk tolerance. A strict gate on a
-small subnet may be unrealistic; a permissive gate on a high-emission subnet
-may hide a real leak. Individual flags override a preset:
+Pick thresholds that match the subnet's risk tolerance and ROI units. The default configs are illustrative; a strict gate on a small subnet may be unrealistic.
 
 ```bash
 python3 scripts/check_gate.py reports/ci/result.json \
@@ -308,8 +347,7 @@ python3 scripts/check_gate.py reports/ci/result.json \
   --max-attack-roi 1.20
 ```
 
-Use `--list-presets` to print the table, and `--json` for a machine-readable
-verdict. The gate can also be attached to the report in one command:
+Use `--list-presets` to print the table, and `--json` for a machine-readable verdict. The gate can also be attached to the report in one command:
 
 ```bash
 python3 -m redteam run \
@@ -319,8 +357,7 @@ python3 -m redteam run \
   --fail-on-gate
 ```
 
-The `--fail-on-gate` flag returns exit code 1 after writing both artifacts, so
-a CI job can use one command and still keep the HTML report.
+The `--fail-on-gate` flag returns exit code 1 after writing both artifacts, so a CI job can use one command and still keep the HTML report.
 
 To adopt the gate in another repository, use the composite action:
 
@@ -336,46 +373,48 @@ To adopt the gate in another repository, use the composite action:
     # max-attack-roi: "1.00"
 ```
 
-The action runs the simulation, attaches the gate verdict to `result.json`, and
-fails the job when a check is outside the policy. Pin a commit SHA instead of
-`master` if you want a frozen policy. See [`docs/ci-gate.md`](docs/ci-gate.md)
-for the adoption checklist, exit codes, and a worked GitHub Actions example.
+The action runs the simulation, attaches the gate verdict to `result.json`, and fails the job when a check is outside the policy. Pin a commit SHA instead of `master` if you want a frozen policy. See [`docs/ci-gate.md`](docs/ci-gate.md) for the adoption checklist, exit codes, and a worked GitHub Actions example.
 
 ---
 
 ## Real subnet case study
 
-`examples/snapshot_subnet8.json` is a public, read-only metagraph export from
-Bittensor mainnet (`finney`) at block 9,678,454. It contains 256 registered
-neurons: 128 nonzero-stake miners and 16 validators. The top validator holds
-47.07% of total alpha stake; the top five hold 95.24%.
+`examples/snapshot_subnet8.json` is a public, read-only metagraph export from Bittensor mainnet (`finney`) at block 9,678,454. It contains 256 registered neurons: 128 nonzero-stake miners and 16 validators. The top validator holds 47.07% of total alpha stake; the top five hold 95.24%.
 
-The calibrated 200-round run uses the observed stake vectors and 26 attacker
-miners. Attackers hold 20.31% of miner UIDs but capture 8.67% of rewards
-(capture ratio 0.427). The modeled attack ROI is 1.068, just above break-even.
-A strict gate passes the share and capture checks but fails detection (39.87%
-vs 60%) and ROI (1.068 vs 1.00). That is the intended output: a design can look
-robust on reward share and still pay attackers to show up.
+The calibrated 200-round run uses the observed stake vectors and 26 attacker miners. Attackers hold 20.31% of miner UIDs. On seed 42 they capture 28.92% of rewards (capture ratio 1.424) and attack ROI is 4.561x. **But seed 42 is not representative:** across 20 seeds, mean attacker reward share is 10.81% with a 95% cross-seed range of `[0.41%, 34.87%]`, because shuffling roles over a heavy-tailed miner stake distribution occasionally hands a large stake to an attacker. The earlier v0.3.0 headline (`8.67%`) was produced by a model that ignored miner stake and cannot be compared with v0.3.1.
 
-| Scenario | Attacker share | Capture ratio | Detection | Attack ROI |
+| Scenario (seed 42, 200 rounds) | Attacker share | Capture ratio | Detection | Attack ROI |
 |---|---:|---:|---:|---:|
-| Real subnet 8, randomized role assignment | 8.67% | 0.427 | 39.87% | 1.068 |
-| Real subnet 8, largest stakes to attackers | 9.15% | 0.451 | 38.60% | 1.142 |
-| Real subnet 8, 50% validator collusion + largest stakes | 9.20% | 0.453 | 36.88% | 1.138 |
-| Synthetic 128-miner / 16-validator control | 8.62% | 0.424 | 39.19% | 1.049 |
+| Real subnet 8, random role assignment (primary) | 28.92% | 1.424 | 39.87% | 4.561 |
+| Real subnet 8, largest stakes assigned to attackers | 92.06% | 4.532 | 38.60% | 16.704 |
+| Real subnet 8, 50% validator collusion + largest stakes | 92.67% | 4.562 | 36.88% | 16.822 |
+| Synthetic 128-miner / 16-validator control | 64.83% | 3.192 | 39.19% | 11.467 |
 
-![Attack pressure across four subnet 8 scenarios](docs/case-subnet8-metrics.png)
+Under the corrected model, this subnet's result is **stake-distribution sensitive**: with no miner-stake overlay (`miner_stake_weight = 0.0`) the earlier dynamics return. This is a finding, not a bug: a design that lets miner stake dominate consensus can leak heavily when stake concentrates. Full method, per-role table, seed spread, and reproduction commands: [`docs/case-study-subnet8.md`](docs/case-study-subnet8.md).
 
-Full method, per-role table, caveats, and reproduction commands:
-[`docs/case-study-subnet8.md`](docs/case-study-subnet8.md).
+> The bar-chart image `docs/case-subnet8-metrics.png` and report preview predate v0.3.1; regenerate from the commands in the case study before citing them.
+
+---
+
+## Interoperability and external validation
+
+- **Measured inputs from real scoring code.** `redteam calibrate --measured FILE` imports per-attack `quality_multiplier`, `detectability`, and `strength` values. The first external trial by [Swift Bot Labs](https://github.com/swiftbotlabs) ran its own scoring harness, [Incentive CI](https://github.com/swiftbotlabs/incentive-ci), against this gap; their report is [Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1).
+- **External trial record.** [`docs/external-trials.md`](docs/external-trials.md) lists every reported defect, the fix, the regression test, and the remaining boundary. Swift Bot Labs tested main at commit `bd138a1` (v0.3.0, 52 tests); v0.3.1 is the response.
+- **Read-only Bittensor bridge.** `scripts/export_metagraph.py` exports a metagraph snapshot; `redteam snapshot` summarizes it; `redteam calibrate` turns it into a runnable config.
+- **No lock-in.** The core never imports `bittensor`, never needs a wallet, and never writes to a chain.
+- **CI-native.** The repo ships a composite GitHub Action (`action.yml`).
+
+### GlassBox audit: what it proves and what it does not
+
+A third-party validator audit site, GlassBox, exposes round-level audit output at `https://glassbox-validator-production.up.railway.app/round/1798205628/audit`. In that round, our testnet UID 3 / hotkey `5G99mTig95CCpz8CPed1zUaKDwUG3ujbt8CSQ3ZrfHfTQkVF` scored `0.372837` with 20 critical failures (e.g. `conservation:total_supply`, `conservation:getter_totalSupply`, `conservation:bal_owner_0`), `backdoor_ok=False`, and `critical_cap_applied=True`; another UID (OoJae, UID 4) scored `0.97` with no critical failures and `backdoor_ok=True`. This is **evidence about our testnet miner build's correctness under an external audit**, not evidence for Subnet Red Team Kit's simulator and not a score for this Track 2 submission. It is kept as an optional case file at [`docs/case-study-glassbox.md`](docs/case-study-glassbox.md) and must not be presented as a red-team result. The OoJae / Clearance exchange is a collaboration lead only; no Clearance claim is part of this submission.
 
 ---
 
 ## Bittensor fit
 
 - **Track 2 relevance.** The tool is infrastructure for subnet builders, validators, and reviewers. It does not require a subnet of its own, which matches the constraint of a one-person team without a wallet or testnet TAO.
-- **Bittensor concepts modeled.** UID limits, validator stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, and stake-weighted consensus.
-- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, and live metagraph dynamics. The core simulator never fetches chain data. `scripts/export_metagraph.py` is an optional, read-only bridge that uses the official Bittensor SDK to write a JSON snapshot; `redteam calibrate` turns that snapshot into a runnable config.
+- **Bittensor concepts modeled.** UID limits, validator stake, miner stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, row-normalized stake-weighted consensus, and all-zero "nobody paid".
+- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, live metagraph dynamics, and a subnet's own scoring code. The core simulator never fetches chain data. The optional exporter is a read-only bridge. Pair it with an external scoring harness (e.g. Incentive CI) if you need to measure real cheat payouts and feed them back through `--measured`.
 
 A metagraph snapshot can be summarized with:
 
@@ -383,12 +422,7 @@ A metagraph snapshot can be summarized with:
 python3 -m redteam snapshot --input examples/snapshot_subnet8.json
 ```
 
-The real snapshot reports 256 neurons, 128 nonzero-stake miners, and 16
-validators. Calibration adds 26 attacker miners, 2 colluding validators, and 2
-weight-copying validators.
-The synthetic `snapshot_sample.json` remains in the repo for tests and CI.
-Replace the sample with a current export before making claims about a specific
-subnet.
+The synthetic `snapshot_sample.json` remains in the repo for tests and CI. Replace the sample with a current export before making claims about a specific subnet.
 
 ---
 
@@ -408,9 +442,9 @@ The commercial path is open-core, not token-dependent:
 
 Go-to-market starts with direct design partnerships: run a free audit for a handful of subnet teams, publish the anonymized benchmark, and let the report and CI integration spread through validator and builder communities. The roadmap is deliberately narrow:
 
-1. **v0.2** — calibrate against real read-only metagraph exports and add a policy-pack format for common subnet families.
-2. **v0.3** — hosted run history, side-by-side design comparison, and GitHub App checks.
-3. **v0.4** — team permissions, audit export, and a public benchmark index of incentive designs.
+1. **v0.2 (landed)** — calibrate against real read-only metagraph exports, policy presets, interaction lab, CI action.
+2. **v0.3 (landed)** — live testnet bridge, root subnet fix, emission summaries, zero-stake calibration, measured per-attack parameters, cross-seed uncertainty, sensitivity sweep, corrected stake-aware model.
+3. **v0.4 (planned)** — hosted run history, side-by-side design comparison, GitHub App checks, team permissions, audit export, and a public benchmark index of incentive designs.
 
 The project does not depend on emissions for revenue. It sells a testing workflow to teams that already have an incentive design to defend.
 
@@ -424,12 +458,13 @@ subnet-red-team-kit/
 │   ├── config.py        # TOML/JSON loading and validation
 │   ├── models.py        # dataclasses for miners, validators, rounds, results
 │   ├── attacks.py       # population builders and attack parameters
-│   ├── consensus.py     # weighted median, Yuma-style aggregation, Gini
-│   ├── scoring.py       # validator scoring, detection, reward accounting
-│   ├── simulator.py     # end-to-end simulation loop
-│   ├── metrics.py       # bootstrap confidence intervals
+│   ├── consensus.py     # row-normalized weighted median, Yuma-style aggregation, Gini
+│   ├── scoring.py       # validator scoring, detection, miner-stake overlay, reward accounting
+│   ├── simulator.py     # end-to-end simulation loop (single and multi-seed)
+│   ├── metrics.py       # bootstrap and cross-seed confidence intervals
 │   ├── gate.py          # named policy presets and gate evaluation
 │   ├── interactions.py  # combined-attack matrix and verdicts
+│   ├── sensitivity.py   # one-at-a-time sensitivity sweep
 │   ├── report.py        # JSON + self-contained HTML renderer
 │   ├── snapshot.py      # metagraph normalization, summary, calibration
 │   ├── cli.py           # argparse CLI
@@ -440,21 +475,26 @@ subnet-red-team-kit/
 │   ├── subnet_b.toml
 │   ├── snapshot_sample.json
 │   ├── snapshot_subnet8.json
-│   └── subnet8_calibrated.json
+│   ├── subnet8_calibrated.json
+│   ├── subnet8_top_attackers.json
+│   ├── subnet8_validator_capture.json
+│   ├── subnet8_synthetic.json
+│   └── snapshot_testnet_*.json
 ├── tests/
 ├── docs/
 │   ├── architecture.md
 │   ├── threat-model.md
 │   ├── interoperability.md
+│   ├── external-trials.md
+│   ├── case-study-subnet8.md
+│   ├── case-study-testnet.md
+│   ├── case-study-glassbox.md
 │   ├── ci-gate.md
 │   ├── interactions.md
 │   ├── checkpoint2.md
-│   ├── case-study-subnet8.md
-│   ├── case-subnet8-metrics.png
-│   ├── pitch-2min.mp4
-│   ├── pitch-zh-2min.mp4
-│   ├── pitch-zh-2min.srt
-│   └── 7-day-plan.md
+│   ├── reports/
+│   ├── 7-day-plan.md
+│   └── *.mp4 / *.srt
 ├── scripts/
 │   ├── check_gate.py
 │   ├── run_interactions.py
@@ -475,12 +515,14 @@ subnet-red-team-kit/
 ## Limitations and honesty
 
 - This is a **model**, not a chain simulator. Numbers are useful for relative comparison, not for predicting mainnet emissions.
+- The model never runs a subnet's own scoring code. A green gate means the assumptions are acceptable, not that the scoring code is correct. Use measured per-attack overrides from a harness such as Incentive CI to reduce this gap; it is reduced, not closed.
 - Quality is a latent scalar. Real miner outputs are multi-dimensional and adversarial in ways a scalar cannot capture.
 - Detection is probabilistic and exogenous. A real subnet's detection depends on validator behavior and tooling.
-- Registration cost is an abstract reward unit. It is not TAO, alpha, or USD.
-- The core simulator does not sign transactions, hold keys, or touch a live chain. The optional exporter performs a read-only chain query.
-- The default configs are illustrative. The subnet 8 case study is calibrated to one point-in-time snapshot, not to a prediction.
-- Miner/validator labels come from `validator_permit`. A validator with a permit but zero stake is excluded from the calibrated population; pending permits are not modeled separately.
+- Registration cost is an abstract reward-unit quantity; the total reward pool over the run is normalized to 1. It is not TAO, alpha, or USD.
+- Round-to-round CIs understate design uncertainty. Use `--seeds 20` (or more) when comparing designs; subnet 8's cross-seed range is wide.
+- The default configs are illustrative. The subnet 8 case study is calibrated to one point-in-time snapshot, not a prediction.
+- Miner/validator labels come from `validator_permit`; zero-stake neurons are excluded from the calibrated population unless `--include-zero-stake-miners` is used. Pending permits are not modeled separately.
+- Old videos (`assets/subnet-red-team-kit-demo.mp4`, `docs/demo.mp4`, `docs/pitch-2min.mp4`, `docs/pitch-zh-2min.mp4`) are v0.2-era and do not show v0.3.1 behavior.
 
 If you need chain-exact behavior, use the official Bittensor SDK and a testnet. This tool is designed to sit before that step.
 

@@ -16,6 +16,8 @@ class Miner:
     group: int | None = None
     detected: bool = False
     final_reward: float = 0.0
+    detectability: float | None = None
+    quality_multiplier: float | None = None
 
     @property
     def is_attacker(self) -> bool:
@@ -30,6 +32,14 @@ class Miner:
             "group": self.group,
             "detected": self.detected,
             "final_reward": round(self.final_reward, 6),
+            "detectability": (
+                round(self.detectability, 6) if self.detectability is not None else None
+            ),
+            "quality_multiplier": (
+                round(self.quality_multiplier, 6)
+                if self.quality_multiplier is not None
+                else None
+            ),
         }
 
 
@@ -64,6 +74,7 @@ class RoundMetrics:
     false_positive_rate: float
     attack_roi: float
     total_detected: int
+    nobody_paid: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -78,6 +89,7 @@ class RoundMetrics:
             "false_positive_rate": round(self.false_positive_rate, 6),
             "attack_roi": round(self.attack_roi, 6),
             "total_detected": self.total_detected,
+            "nobody_paid": self.nobody_paid,
         }
 
 
@@ -89,9 +101,10 @@ class SimulationResult:
     per_attack: dict[str, dict[str, float]] = field(default_factory=dict)
     miners: list[dict[str, Any]] = field(default_factory=list)
     validators: list[dict[str, Any]] = field(default_factory=list)
+    seed_summaries: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "config": self.config,
             "summary": self.summary,
             "rounds": [r.to_dict() for r in self.rounds],
@@ -99,3 +112,6 @@ class SimulationResult:
             "miners": self.miners,
             "validators": self.validators,
         }
+        if self.seed_summaries:
+            data["seed_summaries"] = self.seed_summaries
+        return data

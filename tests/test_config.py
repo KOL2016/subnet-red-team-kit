@@ -70,6 +70,64 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             from_dict(raw)
 
+    def test_attack_measured_overrides_are_parsed(self) -> None:
+        raw = {
+            "name": "measured",
+            "num_miners": 8,
+            "num_validators": 4,
+            "miner_stake_weight": 0.5,
+            "attacks": [
+                {
+                    "type": "lazy",
+                    "count": 1,
+                    "quality_multiplier": 0.42,
+                    "detectability": 0.61,
+                }
+            ],
+        }
+        config = from_dict(raw)
+        self.assertEqual(config.miner_stake_weight, 0.5)
+        attack = config.attacks[0]
+        self.assertEqual(attack.quality_multiplier, 0.42)
+        self.assertEqual(attack.detectability, 0.61)
+        self.assertTrue(attack.uses_measured_overrides)
+        self.assertEqual(config.to_dict()["attacks"][0]["quality_multiplier"], 0.42)
+
+    def test_invalid_attack_override_is_rejected(self) -> None:
+        raw = {
+            "name": "bad",
+            "num_miners": 8,
+            "num_validators": 4,
+            "attacks": [
+                {"type": "lazy", "count": 1, "detectability": 1.5},
+            ],
+        }
+        with self.assertRaises(ConfigError):
+            from_dict(raw)
+        raw["attacks"] = [{"type": "lazy", "count": 1, "quality_multiplier": -0.1}]
+        with self.assertRaises(ConfigError):
+            from_dict(raw)
+
+    def test_invalid_miner_stake_weight_is_rejected(self) -> None:
+        raw = {
+            "name": "bad",
+            "num_miners": 8,
+            "num_validators": 4,
+            "miner_stake_weight": 1.5,
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        with self.assertRaises(ConfigError):
+            from_dict(raw)
+
+    def test_version_is_consistent_across_package_and_pyproject(self) -> None:
+        import redteam
+        from pathlib import Path
+
+        pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        text = pyproject.read_text(encoding="utf-8")
+        self.assertIn(f'version = "{redteam.__version__}"', text)
+        self.assertEqual(redteam.__version__, "0.3.1")
+
 
 if __name__ == "__main__":
     unittest.main()
