@@ -107,7 +107,7 @@ Run the tests:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite currently has **72 tests**, all runnable offline: config validation, consensus row normalization and all-zero handling, miner-stake accounting, negative ROI and one-time registration cost, per-attack measured overrides, multi-seed uncertainty, sensitivity sweep, gate presets and boundaries, interaction matrix, report self-containment and content, CLI output, snapshot parsing, calibration, plus mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes, `emission` summary fields, and opt-in zero-stake miner calibration.
+The suite currently has **79 tests**, all runnable offline: config validation, consensus row normalization and all-zero handling, miner-stake accounting, negative ROI and one-time registration cost, per-attack measured overrides, multi-seed uncertainty, sensitivity sweep, gate presets and boundaries, interaction matrix, report self-containment and content, CLI output, snapshot parsing, calibration, plus mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes, `emission` summary fields, and opt-in zero-stake miner calibration.
 
 ### Real snapshot path (optional)
 
