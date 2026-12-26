@@ -200,6 +200,33 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             cfg.validate()
 
+    def test_tempo_must_be_positive_integer(self) -> None:
+        from redteam.config import SubnetConfig
+
+        base = {
+            "name": "bad-tempo",
+            "num_miners": 4,
+            "num_validators": 1,
+            "colluder_validator_fraction": 0.0,
+            "weight_copier_fraction": 0.0,
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        for value in (-5, 0, 1.5, True):
+            with self.subTest(value=value):
+                with self.assertRaises(ConfigError):
+                    from_dict({**base, "tempo": value})
+                cfg = SubnetConfig(
+                    name="bad-tempo",
+                    num_miners=4,
+                    num_validators=1,
+                    tempo=value,
+                    colluder_validator_fraction=0.0,
+                    weight_copier_fraction=0.0,
+                    attacks=(),
+                )
+                with self.assertRaises(ConfigError):
+                    cfg.validate()
+
     def test_version_is_consistent_across_package_and_pyproject(self) -> None:
         import redteam
         from pathlib import Path
@@ -207,7 +234,7 @@ class ConfigTests(unittest.TestCase):
         pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
         text = pyproject.read_text(encoding="utf-8")
         self.assertIn(f'version = "{redteam.__version__}"', text)
-        self.assertEqual(redteam.__version__, "0.4.1")
+        self.assertEqual(redteam.__version__, "0.4.2")
 
 
 if __name__ == "__main__":

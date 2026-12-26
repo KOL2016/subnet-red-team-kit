@@ -23,6 +23,17 @@ class ConsensusTests(unittest.TestCase):
     def test_gini_positive_for_concentrated_values(self) -> None:
         self.assertGreater(gini([0.0, 0.0, 0.0, 10.0]), 0.5)
 
+    def test_gini_rejects_non_finite_and_negative_values(self) -> None:
+        for values in (
+            [1.0, float("inf")],
+            [1.0, float("-inf")],
+            [1.0, float("nan")],
+            [1.0, -0.5],
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(ValueError):
+                    gini(values)
+
     def test_consensus_sums_to_one(self) -> None:
         rows = [
             [0.8, 0.2, 0.1],

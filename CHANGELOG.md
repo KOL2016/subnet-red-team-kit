@@ -4,6 +4,19 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.4.2 — 2026-12-27
+
+Follow-up to ClearNet's v0.4.1 retest (two non-blocking edge cases reported in Telegram DM).
+
+### Fixed
+
+- **`tempo` validation.** `SubnetConfig.validate()` now requires `tempo` to be a positive integer (not a bool); negative, zero, fractional, or bool values raise `ConfigError`. `from_dict()` inherits the same check.
+- **`gini()` input validation.** `gini()` now rejects `NaN`, `Infinity`, `-Infinity`, and negative values with `ValueError` instead of clamping or returning `nan`.
+
+### Tests
+
+- **2 new regression tests (total 117):** invalid `tempo` values through both `from_dict()` and direct `SubnetConfig.validate()`, and non-finite/negative `gini()` inputs.
+
 ## 0.4.1 — 2026-12-26
 
 Validation hardening in response to ClearNet's reciprocal audit of v0.4.0: [Issue #5](https://github.com/KOL2016/subnet-red-team-kit/issues/5), [Issue #6](https://github.com/KOL2016/subnet-red-team-kit/issues/6), [Issue #7](https://github.com/KOL2016/subnet-red-team-kit/issues/7), and [Issue #8](https://github.com/KOL2016/subnet-red-team-kit/issues/8). All four reproductions are fixed and covered by regression tests.

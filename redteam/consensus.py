@@ -163,10 +163,12 @@ def consensus_deviation(
 
 
 def gini(values: Sequence[float]) -> float:
-    """Gini coefficient for non-negative values. 0 is equal, 1 is maximal."""
-    clean = [max(0.0, float(v)) for v in values]
+    """Gini coefficient for finite, non-negative values. 0 is equal, 1 is maximal."""
+    clean = [_finite_number(v, "gini value") for v in values]
     if not clean:
         return 0.0
+    if any(value < 0.0 for value in clean):
+        raise ValueError("gini values must be non-negative")
     total = sum(clean)
     if total <= 0:
         return 0.0

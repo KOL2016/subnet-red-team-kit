@@ -27,7 +27,12 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> **Current version: 0.4.1 (2026-12-26).** Validation-hardening patch from ClearNet's reciprocal audit ([Issues #5–#8](https://github.com/KOL2016/subnet-red-team-kit/issues/5)): the gate now fails closed on missing/invalid result fields, config fields reject `NaN`/`Infinity`, and consensus helpers validate finite stakes and matching shapes. v0.4.0 was the feature release from the second round of external trials ([Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4)); its features are listed below. The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+> **Current version: 0.4.2 (2026-12-27).** Follow-up to ClearNet's v0.4.1 retest: `tempo` must be a positive integer, and `gini()` rejects non-finite or negative inputs. v0.4.1 was the validation-hardening patch from ClearNet's reciprocal audit ([Issues #5–#8](https://github.com/KOL2016/subnet-red-team-kit/issues/5)); v0.4.0 was the feature release from the second round of external trials ([Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4)). The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+>
+> **What is new in v0.4.2**
+> - **`tempo` validation:** `tempo` must be a positive integer; negative, zero, fractional, and bool values raise `ConfigError`.
+> - **`gini()` validation:** non-finite or negative inputs raise `ValueError` instead of being clamped or returning `nan`.
+> - **Tests:** 117 offline tests (2 new regression tests).
 >
 > **What is new in v0.4.1**
 > - **Gate schema validation:** missing summary metrics, non-finite values, out-of-range shares, fractional or conflicting `attacker_count`, and negative `registration_cost` are rejected with exit code 2. Only `registration_cost == 0` skips the ROI check; `-1.0` remains a valid attack ROI.

@@ -106,6 +106,12 @@ class SubnetConfig:
             raise ConfigError("num_miners must be >= 2")
         if self.num_validators < 1:
             raise ConfigError("num_validators must be >= 1")
+        if (
+            isinstance(self.tempo, bool)
+            or not isinstance(self.tempo, int)
+            or self.tempo < 1
+        ):
+            raise ConfigError("tempo must be a positive integer")
         for name in (
             "colluder_validator_fraction",
             "weight_copier_fraction",
