@@ -4,7 +4,12 @@ import random
 import unittest
 
 from redteam.attacks import power_law_stakes
-from redteam.consensus import gini, weighted_median, yuma_consensus
+from redteam.consensus import (
+    consensus_deviation,
+    gini,
+    weighted_median,
+    yuma_consensus,
+)
 
 
 class ConsensusTests(unittest.TestCase):
@@ -70,6 +75,42 @@ class ConsensusTests(unittest.TestCase):
     def test_unknown_consensus_mode_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             yuma_consensus([[1.0, 0.0]], [1.0], consensus_mode="majority")
+
+    def test_non_finite_or_negative_stakes_are_rejected(self) -> None:
+        for stake in (float("nan"), float("inf"), -1.0):
+            with self.subTest(stake=stake):
+                with self.assertRaises(ValueError):
+                    yuma_consensus([[1.0, 0.0], [0.0, 1.0]], [stake, 0.5])
+
+    def test_weighted_median_rejects_invalid_weights(self) -> None:
+        for weights in (
+            [-0.45, 0.45, 0.10],
+            [0.0, 0.0, 0.0],
+            [float("nan"), 0.5, 0.5],
+            [float("inf"), 0.5, 0.5],
+        ):
+            with self.subTest(weights=weights):
+                with self.assertRaises(ValueError):
+                    weighted_median([0.1, 0.5, 0.9], weights)
+
+    def test_consensus_deviation_validates_shapes_and_stakes(self) -> None:
+        with self.assertRaises(ValueError):
+            consensus_deviation([[1.0, 0.0], [0.0, 1.0]], [0.5, 0.5], [1.0])
+        with self.assertRaises(ValueError):
+            consensus_deviation([[1.0, 0.0, 1.0]], [0.5, 0.5], [1.0])
+        with self.assertRaises(ValueError):
+            consensus_deviation(
+                [[1.0, 0.0], [0.0, 1.0]], [0.5, 0.5], [float("nan"), 1.0]
+            )
+        with self.assertRaises(ValueError):
+            consensus_deviation(
+                [[1.0, 0.0], [0.0, 1.0]], [0.5, 0.5], [-1.0, 1.0]
+            )
+
+    def test_zero_validator_stakes_fall_back_to_equal_weight_mean(self) -> None:
+        result = yuma_consensus([[1.0, 0.0], [0.0, 1.0]], [0.0, 0.0])
+        self.assertAlmostEqual(result[0], 0.5, places=9)
+        self.assertAlmostEqual(result[1], 0.5, places=9)
 
     def test_lower_alpha_means_higher_stake_concentration(self) -> None:
         # Docs used to state the direction backwards. Larger exponent alpha

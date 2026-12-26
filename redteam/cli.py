@@ -19,6 +19,7 @@ from .incentive_ci import (
 from .sensitivity import render_markdown, run_sensitivity
 from .gate import (
     GATE_PRESETS,
+    GateValidationError,
     evaluate_result,
     format_human,
     thresholds_from_preset,
@@ -144,11 +145,15 @@ def cmd_report(args: argparse.Namespace) -> int:
         return 2
     gate = None
     if args.gate_preset:
-        gate = evaluate_result(
-            data,
-            thresholds_from_preset(args.gate_preset),
-            preset=args.gate_preset,
-        )
+        try:
+            gate = evaluate_result(
+                data,
+                thresholds_from_preset(args.gate_preset),
+                preset=args.gate_preset,
+            )
+        except GateValidationError as exc:
+            print(f"invalid result: {exc}", file=sys.stderr)
+            return 2
         data["gate"] = gate
     out = write_html(data, args.out)
     print(f"wrote HTML report to {out}")

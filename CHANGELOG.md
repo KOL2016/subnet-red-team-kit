@@ -4,6 +4,20 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.4.1 — 2026-12-26
+
+Validation hardening in response to ClearNet's reciprocal audit of v0.4.0: [Issue #5](https://github.com/KOL2016/subnet-red-team-kit/issues/5), [Issue #6](https://github.com/KOL2016/subnet-red-team-kit/issues/6), [Issue #7](https://github.com/KOL2016/subnet-red-team-kit/issues/7), and [Issue #8](https://github.com/KOL2016/subnet-red-team-kit/issues/8). All four reproductions are fixed and covered by regression tests.
+
+### Fixed
+
+- **Gate fails closed on malformed results (Issues #5, #6).** `evaluate_result()` now requires all four summary metrics with a finite `mean`, validates ranges (`share` in `[0, 1]`, `capture_ratio >= 0`, `attack_roi >= -1`), rejects non-integer/negative `attacker_count`, rejects an `attacker_count` of 0 with positive attacker share, and rejects negative `registration_cost`. `check_gate.py` exits `2` and prints `invalid result: ...` instead of tracebacking or passing. Only `registration_cost == 0` skips the ROI check.
+- **Finite config validation (Issue #7).** Every scalar numeric config field is checked with `math.isfinite` in `SubnetConfig.validate()` and `from_dict()`: `stake_alpha`, `quality_mean`, `quality_std`, `validator_noise`, `detector_sensitivity`, `registration_cost`, `miner_stake_weight`, `winner_margin`, `collusion_boost`, fractions, and `honest_false_positive_rate`. `NaN`/`Infinity` now raise `ConfigError`; attack `count` is a positive integer and `strength` is finite.
+- **Consensus helper validation (Issue #8).** `yuma_consensus()` rejects non-finite/negative validator stakes; `weighted_median()` rejects negative, non-finite, or all-zero weights; `consensus_deviation()` validates matrix row lengths, stake length, consensus length, and finite non-negative stakes. All-zero validator stakes fall back to an equal-weight mean rather than a median fallback.
+
+### Tests
+
+- **13 new regression tests (total 115):** missing/partial summary metrics, non-finite and out-of-range gate metrics, fractional/conflicting `attacker_count`, negative registration cost, `-1.0` ROI boundary, non-finite config fields, direct `SubnetConfig.validate()`, consensus invalid weights/stakes/shapes, and zero-stake fallback.
+
 ## 0.4.0 — 2026-12-26
 
 Response to the second round of external trials: [Issue #1 retest — Swift Bot Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3 — AncungAulia / Assay](https://github.com/KOL2016/subnet-red-team-kit/issues/3), and [Issue #4 — mryavascann / Loophole](https://github.com/KOL2016/subnet-red-team-kit/issues/4). The release fixes reporting-semantic bugs, adds winner-take-all payout and independent honest false-positive control, and aligns the Incentive CI adapter with multi-hotkey splitter measurements.

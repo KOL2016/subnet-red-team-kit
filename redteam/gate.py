@@ -7,8 +7,13 @@ means the CLI, the GitHub Action, and the HTML report cannot drift apart.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Iterable
+
+
+class GateValidationError(ValueError):
+    """Raised when a result document is malformed for gate evaluation."""
 
 
 @dataclass(frozen=True)
@@ -54,11 +59,35 @@ GATE_PRESETS: dict[str, GateThresholds] = {
 DEFAULT_PRESET = "balanced"
 
 
-def _mean(summary: dict[str, Any], key: str) -> float:
-    block = summary.get(key, {})
-    if isinstance(block, dict):
-        return float(block.get("mean", 0.0))
-    return float(block)
+def _finite_number(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise GateValidationError(f"{label} must be a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise GateValidationError(f"{label} must be finite")
+    return number
+
+
+def _metric(summary: dict[str, Any], key: str) -> float:
+    if key not in summary:
+        raise GateValidationError(f"summary is missing required metric: {key}")
+    block = summary[key]
+    if not isinstance(block, dict):
+        raise GateValidationError(f"summary.{key} must be an object with a mean")
+    if "mean" not in block:
+        raise GateValidationError(f"summary.{key} is missing mean")
+    value = _finite_number(block["mean"], f"summary.{key}.mean")
+    if key in ("attacker_reward_share", "detection_rate"):
+        if not 0.0 <= value <= 1.0:
+            raise GateValidationError(f"summary.{key}.mean must be between 0 and 1")
+    elif key == "capture_ratio":
+        if value < 0.0:
+            raise GateValidationError("summary.capture_ratio.mean must be >= 0")
+    elif key == "attack_roi":
+        # The model defines loss as (gross - cost) / cost, so the minimum is -1.
+        if value < -1.0 - 1e-9:
+            raise GateValidationError("summary.attack_roi.mean must be >= -1")
+    return value
 
 
 def _metric_rows(
@@ -102,28 +131,61 @@ def evaluate_result(
     thresholds: GateThresholds,
     preset: str | None = None,
 ) -> dict[str, Any]:
-    """Evaluate a simulation result and return a JSON-serializable verdict."""
-    summary = result.get("summary", {})
+    """Evaluate a simulation result and return a JSON-serializable verdict.
+
+    Malformed or incomplete result documents raise ``GateValidationError``
+    instead of defaulting missing metrics to passing zero values.
+    """
+    if not isinstance(result, dict):
+        raise GateValidationError("result must be a JSON object")
+    summary = result.get("summary")
+    if not isinstance(summary, dict):
+        raise GateValidationError("result.summary must be an object")
+
     attacker_count = summary.get("attacker_count")
-    no_attackers = (
-        isinstance(attacker_count, (int, float))
-        and not isinstance(attacker_count, bool)
-        and int(attacker_count) == 0
-    )
-    attacker_share = _mean(summary, "attacker_reward_share")
+    if attacker_count is not None:
+        if (
+            isinstance(attacker_count, bool)
+            or not isinstance(attacker_count, int)
+            or attacker_count < 0
+        ):
+            raise GateValidationError(
+                "summary.attacker_count must be a non-negative integer"
+            )
+    no_attackers = attacker_count == 0
+
+    metrics = {
+        key: _metric(summary, key)
+        for key in (
+            "attacker_reward_share",
+            "capture_ratio",
+            "detection_rate",
+            "attack_roi",
+        )
+    }
+    attacker_share = metrics["attacker_reward_share"]
+    if no_attackers and attacker_share > 1e-12:
+        raise GateValidationError(
+            "summary.attacker_count is 0 but attacker_reward_share is positive"
+        )
     attackers_earned_nothing = attacker_share <= 1e-12
+
     config = result.get("config", {})
-    registration_cost = (
-        config.get("registration_cost") if isinstance(config, dict) else None
-    )
-    free_registration = (
-        isinstance(registration_cost, (int, float))
-        and not isinstance(registration_cost, bool)
-        and float(registration_cost) <= 0
-    )
+    if config is None:
+        config = {}
+    if not isinstance(config, dict):
+        raise GateValidationError("result.config must be an object")
+    free_registration = False
+    if "registration_cost" in config:
+        registration_cost = _finite_number(
+            config["registration_cost"], "config.registration_cost"
+        )
+        if registration_cost < 0.0:
+            raise GateValidationError("config.registration_cost must be >= 0")
+        free_registration = registration_cost == 0.0
     checks: list[dict[str, Any]] = []
     for key, label, operator, threshold, unit in _metric_rows(thresholds):
-        value = _mean(summary, key)
+        value = metrics[key]
         skip_reason = None
         if key == "detection_rate":
             if no_attackers:

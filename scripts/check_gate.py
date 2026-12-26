@@ -24,6 +24,7 @@ from redteam.gate import (  # noqa: E402
     DEFAULT_PRESET,
     GATE_PRESETS,
     GateThresholds,
+    GateValidationError,
     evaluate_result,
     format_human,
     preset_rows,
@@ -100,7 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     thresholds, preset_name = _thresholds_from_args(args)
-    gate = evaluate_result(data, thresholds, preset=preset_name)
+    try:
+        gate = evaluate_result(data, thresholds, preset=preset_name)
+    except GateValidationError as exc:
+        print(f"invalid result: {exc}", file=sys.stderr)
+        return 2
 
     if args.json:
         print(json.dumps(gate, indent=2, ensure_ascii=False))

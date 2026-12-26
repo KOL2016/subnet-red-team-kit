@@ -19,6 +19,15 @@ class ConfigError(ValueError):
     """Raised when a subnet configuration is invalid."""
 
 
+def _require_finite(name: str, value: Any) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(float(value))
+    ):
+        raise ConfigError(f"{name} must be a finite number")
+
+
 MINER_ATTACK_TYPES = ("lazy", "plagiarist", "sybil", "colluder", "spammer")
 VALIDATOR_ATTACK_TYPES = ("weight_copier",)
 ALL_ATTACK_TYPES = MINER_ATTACK_TYPES + VALIDATOR_ATTACK_TYPES
@@ -97,6 +106,24 @@ class SubnetConfig:
             raise ConfigError("num_miners must be >= 2")
         if self.num_validators < 1:
             raise ConfigError("num_validators must be >= 1")
+        for name in (
+            "colluder_validator_fraction",
+            "weight_copier_fraction",
+            "stake_alpha",
+            "quality_mean",
+            "quality_std",
+            "validator_noise",
+            "detector_sensitivity",
+            "registration_cost",
+            "miner_stake_weight",
+            "winner_margin",
+            "collusion_boost",
+        ):
+            _require_finite(name, getattr(self, name))
+        if self.honest_false_positive_rate is not None:
+            _require_finite(
+                "honest_false_positive_rate", self.honest_false_positive_rate
+            )
         if not 0 <= self.colluder_validator_fraction <= 1:
             raise ConfigError("colluder_validator_fraction must be between 0 and 1")
         if not 0 <= self.weight_copier_fraction <= 1:
@@ -128,10 +155,7 @@ class SubnetConfig:
         if not math.isfinite(self.winner_margin) or self.winner_margin < 0:
             raise ConfigError("winner_margin must be a finite number >= 0")
         if self.honest_false_positive_rate is not None:
-            if (
-                not math.isfinite(self.honest_false_positive_rate)
-                or not 0 <= self.honest_false_positive_rate <= 1
-            ):
+            if not 0 <= self.honest_false_positive_rate <= 1:
                 raise ConfigError("honest_false_positive_rate must be between 0 and 1")
         if self.miner_stakes:
             if len(self.miner_stakes) != self.num_miners:
@@ -167,27 +191,29 @@ class SubnetConfig:
             if attack.type in seen:
                 raise ConfigError(f"duplicate attack type: {attack.type}")
             seen.add(attack.type)
-            if attack.count < 1:
-                raise ConfigError(f"attack {attack.type!r} count must be >= 1")
+            if (
+                isinstance(attack.count, bool)
+                or not isinstance(attack.count, int)
+                or attack.count < 1
+            ):
+                raise ConfigError(f"attack {attack.type!r} count must be a positive integer")
+            _require_finite(f"attack {attack.type!r} strength", attack.strength)
             if not 0 <= attack.strength <= 1:
                 raise ConfigError(f"attack {attack.type!r} strength must be between 0 and 1")
             if attack.quality_multiplier is not None:
-                if (
-                    isinstance(attack.quality_multiplier, bool)
-                    or not isinstance(attack.quality_multiplier, (int, float))
-                    or not math.isfinite(attack.quality_multiplier)
-                    or attack.quality_multiplier < 0
-                ):
+                _require_finite(
+                    f"attack {attack.type!r} quality_multiplier",
+                    attack.quality_multiplier,
+                )
+                if attack.quality_multiplier < 0:
                     raise ConfigError(
                         f"attack {attack.type!r} quality_multiplier must be a finite number >= 0"
                     )
             if attack.detectability is not None:
-                if (
-                    isinstance(attack.detectability, bool)
-                    or not isinstance(attack.detectability, (int, float))
-                    or not math.isfinite(attack.detectability)
-                    or not 0 <= attack.detectability <= 1
-                ):
+                _require_finite(
+                    f"attack {attack.type!r} detectability", attack.detectability
+                )
+                if not 0 <= attack.detectability <= 1:
                     raise ConfigError(
                         f"attack {attack.type!r} detectability must be between 0 and 1"
                     )
@@ -247,12 +273,15 @@ def _as_float(raw: dict[str, Any], key: str, default: float) -> float:
     value = raw.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError(f"{key} must be a number")
-    return float(value)
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ConfigError(f"{key} must be a finite number")
+    return parsed
 
 
 def _as_int(raw: dict[str, Any], key: str, default: int) -> int:
     value = raw.get(key, default)
-    if not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int):
         raise ConfigError(f"{key} must be an integer")
     return value
 
@@ -267,7 +296,10 @@ def _as_float_list(raw: dict[str, Any], key: str) -> list[float]:
     for i, item in enumerate(value):
         if not isinstance(item, (int, float)) or isinstance(item, bool):
             raise ConfigError(f"{key}[{i}] must be a number")
-        parsed.append(float(item))
+        number = float(item)
+        if not math.isfinite(number):
+            raise ConfigError(f"{key}[{i}] must be a finite number")
+        parsed.append(number)
     return parsed
 
 

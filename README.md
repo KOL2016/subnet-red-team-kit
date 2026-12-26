@@ -27,7 +27,13 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> **Current version: 0.4.0 (2026-12-26).** This release responds to the second round of external trials: the Swift Bot Labs v0.3.3 retest on [Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1), AncungAulia / Assay on [Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), and mryavascann / Loophole on [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4). The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+> **Current version: 0.4.1 (2026-12-26).** Validation-hardening patch from ClearNet's reciprocal audit ([Issues #5–#8](https://github.com/KOL2016/subnet-red-team-kit/issues/5)): the gate now fails closed on missing/invalid result fields, config fields reject `NaN`/`Infinity`, and consensus helpers validate finite stakes and matching shapes. v0.4.0 was the feature release from the second round of external trials ([Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4)); its features are listed below. The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+>
+> **What is new in v0.4.1**
+> - **Gate schema validation:** missing summary metrics, non-finite values, out-of-range shares, fractional or conflicting `attacker_count`, and negative `registration_cost` are rejected with exit code 2. Only `registration_cost == 0` skips the ROI check; `-1.0` remains a valid attack ROI.
+> - **Finite configuration:** `stake_alpha`, `quality_std`, `registration_cost`, `collusion_boost`, and every other numeric config field reject `NaN`/`Infinity` with `ConfigError`.
+> - **Consensus helper guards:** `weighted_median`, `yuma_consensus`, and `consensus_deviation` validate finite stakes, non-negative weights, and matching matrix/consensus/stake lengths. All-zero validator stakes use an equal-weight mean.
+> - **Tests:** 115 offline tests (13 new regression tests).
 >
 > **What is new in v0.4.0**
 > - **Gate false positives fixed:** a consensus-blocked attack with zero attacker reward share skips the detection check instead of failing; `registration_cost = 0` skips the ROI check with a reason.
@@ -352,7 +358,7 @@ python3 -m redteam run --config ci/subnet.toml --out reports/ci --rounds 200 --s
 python3 scripts/check_gate.py reports/ci/result.json --preset balanced
 ```
 
-`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a named policy, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade. Two checks skip instead of failing: when `summary.attacker_count` is `0` or `attacker_reward_share <= 1e-12` (consensus stopped the attack), the detection-rate check is marked `skipped: true` with a reason; when `registration_cost <= 0`, the attack-ROI check is skipped with a reason. All other applicable checks still apply.
+`scripts/check_gate.py` reads `result.json`, compares the mean metrics to a named policy, and exits non-zero on failure. That makes incentive regressions visible in a pull request instead of after a chain upgrade. Missing metrics, non-finite numbers, out-of-range shares, fractional/negative/conflicting attacker counts, and negative registration cost fail with exit code `2` (`invalid result: ...`). Two checks skip instead of failing: when `summary.attacker_count` is `0` or `attacker_reward_share <= 1e-12` (consensus stopped the attack), the detection-rate check is marked `skipped: true` with a reason; when `registration_cost` is exactly `0`, the attack-ROI check is skipped with a reason. All other applicable checks still apply.
 
 Three presets ship in `redteam/gate.py`:
 

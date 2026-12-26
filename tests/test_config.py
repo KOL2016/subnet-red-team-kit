@@ -159,6 +159,47 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 from_dict({**base, **override})
 
+    def test_non_finite_numeric_fields_are_rejected(self) -> None:
+        base = {
+            "name": "bad-finite",
+            "num_miners": 4,
+            "num_validators": 3,
+            "colluder_validator_fraction": 0.0,
+            "weight_copier_fraction": 0.0,
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        for key in (
+            "stake_alpha",
+            "quality_mean",
+            "quality_std",
+            "validator_noise",
+            "detector_sensitivity",
+            "registration_cost",
+            "miner_stake_weight",
+            "winner_margin",
+            "collusion_boost",
+            "honest_false_positive_rate",
+        ):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaises(ConfigError):
+                        from_dict({**base, key: value})
+
+    def test_direct_config_validate_rejects_non_finite_value(self) -> None:
+        from redteam.config import SubnetConfig
+
+        cfg = SubnetConfig(
+            name="bad-direct",
+            num_miners=4,
+            num_validators=1,
+            colluder_validator_fraction=0.0,
+            weight_copier_fraction=0.0,
+            stake_alpha=float("nan"),
+            attacks=(),
+        )
+        with self.assertRaises(ConfigError):
+            cfg.validate()
+
     def test_version_is_consistent_across_package_and_pyproject(self) -> None:
         import redteam
         from pathlib import Path
@@ -166,7 +207,7 @@ class ConfigTests(unittest.TestCase):
         pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
         text = pyproject.read_text(encoding="utf-8")
         self.assertIn(f'version = "{redteam.__version__}"', text)
-        self.assertEqual(redteam.__version__, "0.4.0")
+        self.assertEqual(redteam.__version__, "0.4.1")
 
 
 if __name__ == "__main__":

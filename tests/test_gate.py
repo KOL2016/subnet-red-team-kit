@@ -7,6 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from redteam.gate import (
+    GateValidationError,
+    evaluate_result,
+    thresholds_from_preset,
+)
+
 
 class GateTests(unittest.TestCase):
     def _run(
@@ -114,7 +120,9 @@ class GateTests(unittest.TestCase):
         self.assertEqual(len(payload["checks"]), 4)
 
     def test_zero_attackers_skips_detection_check(self) -> None:
-        summary = self._summary(detection=0.0)
+        summary = self._summary(
+            attacker_share=0.0, capture=0.0, detection=0.0, roi=0.0
+        )
         summary["attacker_count"] = 0
         proc = self._run(summary, "--preset", "strict", "--json")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -192,6 +200,75 @@ class GateTests(unittest.TestCase):
         )
         self.assertFalse(roi_check["skipped"])
         self.assertFalse(roi_check["passed"])
+
+    def test_missing_or_partial_summary_metrics_fail_validation(self) -> None:
+        for summary in (
+            {},
+            {"attacker_reward_share": {"mean": 0.0}},
+            {"attacker_reward_share": {}},
+        ):
+            proc = self._run(summary, "--preset", "strict")
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("invalid result", proc.stderr)
+        proc = self._run(self._summary(), "--preset", "strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_non_finite_metric_fails_validation(self) -> None:
+        summary = self._summary()
+        summary["capture_ratio"]["mean"] = float("nan")
+        proc = self._run(summary, "--preset", "strict")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("must be finite", proc.stderr)
+
+    def test_invalid_metric_ranges_fail_validation(self) -> None:
+        for summary in (
+            self._summary(attacker_share=-0.5),
+            self._summary(capture=-0.5),
+            self._summary(detection=1.5),
+            self._summary(roi=-5.0),
+        ):
+            proc = self._run(summary, "--preset", "strict")
+            self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+            self.assertIn("invalid result", proc.stderr)
+
+    def test_negative_roi_at_minus_one_is_valid(self) -> None:
+        summary = self._summary(
+            attacker_share=0.0, capture=0.0, detection=0.0, roi=-1.0
+        )
+        summary["attacker_count"] = 3
+        proc = self._run(summary, "--preset", "strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_fractional_attacker_count_fails_validation(self) -> None:
+        summary = self._summary()
+        summary["attacker_count"] = 0.5
+        with self.assertRaises(GateValidationError):
+            evaluate_result(
+                {"summary": summary},
+                thresholds_from_preset("strict"),
+                preset="strict",
+            )
+
+    def test_zero_attacker_count_with_positive_share_fails_validation(self) -> None:
+        summary = self._summary(attacker_share=0.05)
+        summary["attacker_count"] = 0
+        proc = self._run(summary, "--preset", "strict")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("attacker_count is 0", proc.stderr)
+
+    def test_negative_registration_cost_fails_validation(self) -> None:
+        summary = self._summary(
+            attacker_share=0.05, capture=0.5, detection=0.9, roi=99.0
+        )
+        summary["attacker_count"] = 3
+        proc = self._run(
+            summary,
+            "--preset",
+            "strict",
+            config={"registration_cost": -0.002},
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("registration_cost must be >= 0", proc.stderr)
 
     def test_list_presets(self) -> None:
         script = Path(__file__).resolve().parents[1] / "scripts" / "check_gate.py"

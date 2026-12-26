@@ -7,7 +7,17 @@ clipped - but it is not a bit-exact reimplementation of the chain.
 
 from __future__ import annotations
 
+import math
 from typing import Sequence
+
+
+def _finite_number(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} must be a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be finite")
+    return number
 
 
 def weighted_median(values: Sequence[float], weights: Sequence[float]) -> float:
@@ -15,10 +25,14 @@ def weighted_median(values: Sequence[float], weights: Sequence[float]) -> float:
         raise ValueError("values and weights must have the same length")
     if not values:
         raise ValueError("cannot compute a median of an empty sequence")
-    pairs = sorted(zip(values, weights), key=lambda p: p[0])
-    total = sum(weights)
-    if total <= 0:
-        return pairs[len(pairs) // 2][0]
+    clean_values = [_finite_number(value, "value") for value in values]
+    clean_weights = [_finite_number(weight, "weight") for weight in weights]
+    if any(weight < 0.0 for weight in clean_weights):
+        raise ValueError("weights must be non-negative")
+    total = sum(clean_weights)
+    if total <= 0.0:
+        raise ValueError("weights must sum to a positive value")
+    pairs = sorted(zip(clean_values, clean_weights), key=lambda p: p[0])
     cumulative = 0.0
     for value, weight in pairs:
         cumulative += weight
@@ -63,8 +77,14 @@ def yuma_consensus(
         raise ValueError("validator_stakes length must match score_matrix rows")
     if any(len(row) != n_miners for row in score_matrix):
         raise ValueError("all score rows must have the same length")
-    if any(float(stake) < 0 for stake in validator_stakes):
+    clean_stakes = [
+        _finite_number(stake, "validator stake") for stake in validator_stakes
+    ]
+    if any(stake < 0.0 for stake in clean_stakes):
         raise ValueError("validator_stakes must be non-negative")
+    for row in score_matrix:
+        for value in row:
+            _finite_number(value, "score")
 
     normalized_rows: list[list[float]] = []
     for row in score_matrix:
@@ -76,25 +96,23 @@ def yuma_consensus(
             normalized_rows.append([0.0] * n_miners)
 
     consensus: list[float] = []
-    total_stake = sum(validator_stakes)
+    total_stake = sum(clean_stakes)
+    use_mean = consensus_mode == "mean" or total_stake <= 0.0
+    if total_stake <= 0.0:
+        total_stake = float(n_validators)
+        clean_stakes = [1.0] * n_validators
     for miner_idx in range(n_miners):
         values = [normalized_rows[v][miner_idx] for v in range(n_validators)]
-        if consensus_mode == "mean":
-            if total_stake <= 0:
-                aggregate = sum(values) / n_validators
-            else:
-                aggregate = sum(
-                    values[v] * validator_stakes[v] for v in range(n_validators)
-                ) / total_stake
+        if use_mean:
+            aggregate = sum(
+                values[v] * clean_stakes[v] for v in range(n_validators)
+            ) / total_stake
         else:
-            median = weighted_median(values, validator_stakes)
+            median = weighted_median(values, clean_stakes)
             clipped = [min(value, median) for value in values]
-            if total_stake <= 0:
-                aggregate = sum(clipped) / n_validators
-            else:
-                aggregate = sum(
-                    clipped[v] * validator_stakes[v] for v in range(n_validators)
-                ) / total_stake
+            aggregate = sum(
+                clipped[v] * clean_stakes[v] for v in range(n_validators)
+            ) / total_stake
         consensus.append(max(0.0, aggregate))
 
     total = sum(consensus)
@@ -111,17 +129,37 @@ def consensus_deviation(
     """Stake-weighted mean absolute deviation between validator scores and consensus."""
     if not score_matrix:
         return 0.0
-    total_stake = sum(validator_stakes)
-    if total_stake <= 0:
-        total_stake = len(validator_stakes)
+    n_validators = len(score_matrix)
+    n_miners = len(score_matrix[0])
+    if any(len(row) != n_miners for row in score_matrix):
+        raise ValueError("all score rows must have the same length")
+    if len(validator_stakes) != n_validators:
+        raise ValueError("validator_stakes length must match score_matrix rows")
+    if len(consensus) != n_miners:
+        raise ValueError("consensus length must match score_matrix row length")
+    clean_stakes = [
+        _finite_number(stake, "validator stake") for stake in validator_stakes
+    ]
+    if any(stake < 0.0 for stake in clean_stakes):
+        raise ValueError("validator_stakes must be non-negative")
+    clean_consensus = [
+        _finite_number(value, "consensus value") for value in consensus
+    ]
+    for row in score_matrix:
+        for value in row:
+            _finite_number(value, "score")
+
+    total_stake = sum(clean_stakes)
+    use_stakes = total_stake > 0.0
+    denominator = total_stake if use_stakes else float(n_validators)
     weighted = 0.0
     for v, row in enumerate(score_matrix):
-        row_dev = sum(abs(row[j] - consensus[j]) for j in range(len(consensus))) / max(
-            1, len(consensus)
-        )
-        weight = validator_stakes[v] if sum(validator_stakes) > 0 else 1.0
+        row_dev = sum(
+            abs(float(row[j]) - clean_consensus[j]) for j in range(len(clean_consensus))
+        ) / max(1, len(clean_consensus))
+        weight = clean_stakes[v] if use_stakes else 1.0
         weighted += row_dev * weight
-    return weighted / total_stake
+    return weighted / denominator
 
 
 def gini(values: Sequence[float]) -> float:
