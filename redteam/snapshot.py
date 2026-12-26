@@ -368,8 +368,9 @@ def calibrate_config(
     non-permit neurons with zero observed stake are also included using
     ``zero_stake_floor`` as their calibration stake weight; this is recorded in
     ``stake_source`` and never changes the exported on-chain stake values.
-    The validator floor (>= 3 nonzero-stake permit validators for weighted-median
-    consensus) is never relaxed.
+    The validator floor is >= 1 nonzero-stake permit validator. A single
+    validator is allowed so one-validator subnets can be modeled; outlier
+    tolerance still requires at least three validators.
     """
     neurons = snapshot.get("neurons")
     reg_non_permit = 0
@@ -407,11 +408,10 @@ def calibrate_config(
             f"(got nonzero_stake_miners={len(miners)}, registered_non_permit={reg_non_permit}, "
             f"zero_stake_non_permit={zero_non_permit}; {hint})"
         )
-    if len(validators) < 3:
+    if len(validators) < 1:
         raise SnapshotError(
-            f"snapshot needs at least three nonzero-stake validators "
-            f"(got nonzero_stake_validators={len(validators)}; weighted-median consensus requires >= 3 "
-            f"validators to tolerate a single outlier, so register stake on at least 3 validator permits "
+            f"snapshot needs at least one nonzero-stake validator "
+            f"(got nonzero_stake_validators={len(validators)}; register stake on a validator permit "
             f"on testnet before calibrating)"
         )
 
@@ -456,6 +456,8 @@ def calibrate_config(
         "stake_source": source,
         "stake_assignment": stake_assignment,
         "consensus": "weighted_median",
+        "payout": "proportional",
+        "winner_margin": 0.10,
         "collusion_boost": 0.25,
         "miner_stakes": [
             (float(n["stake"]) if float(n["stake"]) > 0 else float(zero_stake_floor))

@@ -119,6 +119,46 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ConfigError):
             from_dict(raw)
 
+    def test_payout_and_false_positive_fields_parse(self) -> None:
+        raw = {
+            "name": "payout",
+            "num_miners": 4,
+            "num_validators": 1,
+            "payout": "winner_take_all",
+            "winner_margin": 0.25,
+            "honest_false_positive_rate": 0.004,
+            "colluder_validator_fraction": 0.0,
+            "weight_copier_fraction": 0.0,
+            "attacks": [{"type": "lazy", "count": 1}],
+        }
+        config = from_dict(raw)
+        self.assertEqual(config.payout, "winner_take_all")
+        self.assertEqual(config.winner_margin, 0.25)
+        self.assertEqual(config.honest_false_positive_rate, 0.004)
+        data = config.to_dict()
+        self.assertEqual(data["payout"], "winner_take_all")
+        self.assertEqual(data["winner_margin"], 0.25)
+        self.assertEqual(data["honest_false_positive_rate"], 0.004)
+        self.assertEqual(from_dict({"num_miners": 4, "num_validators": 4}).payout, "proportional")
+
+    def test_invalid_payout_or_false_positive_rate_is_rejected(self) -> None:
+        base = {
+            "name": "bad",
+            "num_miners": 4,
+            "num_validators": 1,
+            "colluder_validator_fraction": 0.0,
+            "weight_copier_fraction": 0.0,
+        }
+        for override in (
+            {"payout": "lottery"},
+            {"winner_margin": -0.1},
+            {"honest_false_positive_rate": 1.1},
+            {"honest_false_positive_rate": True},
+            {"num_validators": 0, "colluder_validator_fraction": 0.15},
+        ):
+            with self.assertRaises(ConfigError):
+                from_dict({**base, **override})
+
     def test_version_is_consistent_across_package_and_pyproject(self) -> None:
         import redteam
         from pathlib import Path
@@ -126,7 +166,7 @@ class ConfigTests(unittest.TestCase):
         pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
         text = pyproject.read_text(encoding="utf-8")
         self.assertIn(f'version = "{redteam.__version__}"', text)
-        self.assertEqual(redteam.__version__, "0.3.3")
+        self.assertEqual(redteam.__version__, "0.4.0")
 
 
 if __name__ == "__main__":

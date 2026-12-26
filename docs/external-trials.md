@@ -178,6 +178,75 @@ Status as of 2026-12-25: v0.3.2 code, tests, and docs are on `master`; the
 public reply on Issue #2 and the `v0.3.2` release are the response to this
 trial.
 
+### Retest of v0.3.3 and resolution in v0.4.0 (26 December 2026)
+
+Swift Bot Labs retested v0.3.3 (commit `9c79128`, Linux, Python 3.14) and
+confirmed all eight original points fixed: all-zero rounds pay nobody, miner
+stake is neutral by default, the 20-seed range holds, ROI goes negative at high
+cost, detection no longer depends on run length, the suite passes, and both old
+and new Incentive CI envelopes convert identically (empty `rows` rejected with
+exit 2). They also reported three new items:
+
+1. **`splitter -> sybil` must account for hotkey count.** A splitter is one
+   miner spread across hotkeys; its per-hotkey pay is 0.5 with 2 hotkeys, 0.25
+   with 4, 0.0625 with 16, while the total equals one miner. v0.3.3 took the
+   highest ratio 0.5, so 8 subnet-8 sybil hotkeys were credited as four miners
+   instead of one. v0.4.0 scales `quality_multiplier` by
+   `hotkeys / configured_sybil_count` (`0.5 * 2 / 8 = 0.125`), driven by
+   `calibrate --measured` counts or `convert-incentive-ci --sybil-count`.
+2. **Free attack looks cheap to the gate.** With `registration_cost = 0`, ROI
+   was set to 1.0; at `1e-6` the demo reported 7,869x. v0.4.0 skips the ROI
+   check with an explicit reason when `registration_cost <= 0`.
+3. **Longer run does not earn more.** The reward pool is fixed at 1 unit for
+   the horizon, so 20/200/2000 rounds shift ROI from 3.83 to 2.94 to 2.83 while
+   a one-time registration should make a longer-lived miner earn more. This is
+   documented as an intentional normalization boundary in
+   [`model-boundaries.md`](model-boundaries.md), not changed.
+4. **Smaller:** `docs/interoperability.md` examples were updated to the real
+   one-row-per-strategy fields (`case`, `hotkeys`, `share`, `per_hotkey`).
+   `unmapped_strategies` now has companion `unmapped_details` carrying each
+   strategy's highest ratio, case, and hotkey count.
+
+Swift Bot Labs also advised keeping `inflater` unmapped by default (neither
+multi-identity nor copied work; forcing it can replace a real measurement), with
+`spammer` as the nearest opt-in label. v0.4.0 keeps `inflater` unmapped and
+reports its detail.
+
+## Trial 3 — AncungAulia (Assay, testnet netuid 743), 26 December 2026
+
+- **Tester:** AncungAulia, operator of Assay
+  ([`AncungAulia/assay`](https://github.com/AncungAulia/assay)).
+- **Artifact tested:** commit `9c79128` (v0.3.3), Python 3.14 on WSL, 10 seeds,
+  population 2 honest hunters + 1 copy + 1 spammer, 112 rounds.
+- **Public report:** https://github.com/KOL2016/subnet-red-team-kit/issues/3
+
+They confirmed setup took a minute, measured overrides matched testnet exactly
+(0% attacker share, 100% detection, -1.0x ROI, gate PASS), and reported:
+
+| # | Reported issue | Resolution in v0.4.0 |
+|---:|---|---|
+| 1 | CLI per-role `reward_share` printed the final round next to an all-round mean detection; HTML "largest role leak" also used final round | `per_attack` rows are now means across all rounds and all seeds; CLI/table/bar chart use means, and old `final_*` fields are explicitly labelled representative-seed final-round values |
+| 2 | Payout always proportional; Assay is winner-take-all with a 10% margin and burn | Added `payout = "winner_take_all"` with `winner_margin`, whole-round burn when the leader's margin is not met, and lower-UID tie-break; default remains proportional. Standing champion state remains unimplemented |
+| 3 | Honest false-positive rate tied to `detector_sensitivity` (1.0 forced 1%) | Added independent optional `honest_false_positive_rate`; omitted keeps old behavior |
+| 4 | `num_validators >= 3` blocked a one-validator subnet | Floor relaxed to 1 validator (at least one honest validator); snapshot calibration accepts one nonzero-stake validator |
+
+## Trial 4 — mryavascann (Loophole, testnet netuid 770), 26 December 2026
+
+- **Tester:** mryavascann, operator of
+  [`mryavascann/loophole`](https://github.com/mryavascann/loophole).
+- **Artifact tested:** commit `9c79128` (v0.3.3), Python 3.12.3 in GitHub
+  Actions, 10 seeds, permissive gate.
+- **Public report:** https://github.com/KOL2016/subnet-red-team-kit/issues/4
+
+They confirmed all four configs ran first try and `quality_multiplier` /
+`detectability` covered most attempts. Reported:
+
+| # | Reported issue | Resolution in v0.4.0 |
+|---:|---|---|
+| 1 | Attack stopped by consensus (0% share, -1.0x ROI) still failed gate on detection 0% | Gate skips detection when `attacker_reward_share <= 1e-12`, with an explicit reason |
+| 2 | `--seeds 10` per-role lines came from the first seed while labelled as means | Per-attack rows aggregate all seeds (`seed_count`), CLI/table/bar chart use the means, and labels state `mean over N seeds` |
+| 3 | Each flaw paid once and non-finding rounds burn; kit pays pot every round | Documented as a known boundary in [`model-boundaries.md`](model-boundaries.md); per-flaw paid-once state is not implemented |
+
 ## Other conversations (not submission evidence)
 
 - **OoJae / Clearance:** an exchange about the Clearance subnet's audit and
@@ -189,13 +258,14 @@ trial.
 
 ## Open items
 
-- Swift Bot Labs has not yet re-run v0.3.3; their retest is the next external
-  check. v0.3.3 already applies their `miner_stake_weight = 0.0` correction and
-  consumes their real `sn13` Incentive CI JSON as a committed fixture.
-- The adapter currently auto-maps only `copier -> plagiarist` and
-  `splitter -> sybil`. Other Incentive CI strategies (`inflater`, etc.) require
-  an explicit `--map` decision; no default mapping is claimed.
-- OoJae's Issue #2 design gaps (plagiarist copying the best honest miner,
-  winner-takes-all payout, immunity semantics, `strength` payoff separation,
-  multi-round memory) remain documented in [`model-boundaries.md`](model-boundaries.md)
-  and are scheduled for the next minor line, not v0.3.3.
+- Swift Bot Labs confirmed v0.3.3 fixes all eight original points and has not
+  yet re-run v0.4.0; the retest's three new items are addressed or documented
+  above.
+- The adapter auto-maps only `copier -> plagiarist` and `splitter -> sybil`.
+  `inflater` stays unmapped by default (Swift Bot Labs advises `spammer` only
+  as an explicit `--map` choice); `unmapped_details` exposes its highest ratio
+  and case.
+- Remaining design gaps from Issues #2–#4: plagiarist copying the best honest
+  miner, per-flaw paid-once, standing-champion state, immunity semantics,
+  `strength` payoff separation, and multi-round memory. They stay documented in
+  [`model-boundaries.md`](model-boundaries.md) for the next minor line.

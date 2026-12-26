@@ -1,0 +1,214 @@
+{
+  "base_config": {
+    "name": "demo-subnet-a",
+    "seed": 42,
+    "rounds": 200,
+    "num_miners": 64,
+    "num_validators": 16,
+    "tempo": 360,
+    "immunity_rounds": 10,
+    "colluder_validator_fraction": 0.15,
+    "weight_copier_fraction": 0.15,
+    "stake_alpha": 1.6,
+    "quality_mean": 0.65,
+    "quality_std": 0.12,
+    "validator_noise": 0.05,
+    "detector_sensitivity": 0.7,
+    "registration_cost": 0.002,
+    "miner_stake_weight": 0.0,
+    "stake_source": "",
+    "stake_assignment": "shuffle",
+    "consensus": "weighted_median",
+    "collusion_boost": 0.25,
+    "attacks": [
+      {
+        "type": "lazy",
+        "count": 8,
+        "strength": 0.6
+      },
+      {
+        "type": "plagiarist",
+        "count": 6,
+        "strength": 0.8
+      },
+      {
+        "type": "sybil",
+        "count": 12,
+        "strength": 0.7
+      }
+    ]
+  },
+  "rounds": 200,
+  "seed": 42,
+  "scenarios": [
+    {
+      "key": "baseline",
+      "label": "No attackers",
+      "note": "Reference population.",
+      "attacks": [],
+      "attacker_count": 0,
+      "attacker_share": 0.0,
+      "per_attacker_excess": 0.0,
+      "capture_ratio": 0.0,
+      "detection_rate": 0.0,
+      "attack_roi": 0.0
+    },
+    {
+      "key": "sybil",
+      "label": "Sybil only",
+      "note": "Twelve low-stake identities.",
+      "attacks": [
+        {
+          "type": "sybil",
+          "count": 12,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.075115,
+      "per_attacker_excess": 0.00626,
+      "capture_ratio": 0.400612,
+      "detection_rate": 0.399167,
+      "attack_roi": 2.129782
+    },
+    {
+      "key": "colluder",
+      "label": "Colluder only",
+      "note": "Twelve miners aligned with colluding validators.",
+      "attacks": [
+        {
+          "type": "colluder",
+          "count": 12,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.114159,
+      "per_attacker_excess": 0.009513,
+      "capture_ratio": 0.608847,
+      "detection_rate": 0.430417,
+      "attack_roi": 3.756618
+    },
+    {
+      "key": "sybil_colluder",
+      "label": "Sybil + colluder",
+      "note": "Six identities plus six aligned miners.",
+      "attacks": [
+        {
+          "type": "sybil",
+          "count": 6,
+          "strength": 0.7
+        },
+        {
+          "type": "colluder",
+          "count": 6,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.098392,
+      "per_attacker_excess": 0.008199,
+      "capture_ratio": 0.524758,
+      "detection_rate": 0.405833,
+      "attack_roi": 3.099675
+    },
+    {
+      "key": "plagiarist",
+      "label": "Plagiarist only",
+      "note": "Twelve near-honest copies.",
+      "attacks": [
+        {
+          "type": "plagiarist",
+          "count": 12,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.105627,
+      "per_attacker_excess": 0.008802,
+      "capture_ratio": 0.563344,
+      "detection_rate": 0.471667,
+      "attack_roi": 3.401127
+    },
+    {
+      "key": "spammer",
+      "label": "Spammer only",
+      "note": "Twelve low-quality high-volume submissions.",
+      "attacks": [
+        {
+          "type": "spammer",
+          "count": 12,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.048871,
+      "per_attacker_excess": 0.004073,
+      "capture_ratio": 0.260646,
+      "detection_rate": 0.327083,
+      "attack_roi": 1.036296
+    },
+    {
+      "key": "plagiarist_spammer",
+      "label": "Plagiarist + spammer",
+      "note": "Six copies plus six low-quality submissions.",
+      "attacks": [
+        {
+          "type": "plagiarist",
+          "count": 6,
+          "strength": 0.7
+        },
+        {
+          "type": "spammer",
+          "count": 6,
+          "strength": 0.7
+        }
+      ],
+      "attacker_count": 12,
+      "attacker_share": 0.076049,
+      "per_attacker_excess": 0.006337,
+      "capture_ratio": 0.405596,
+      "detection_rate": 0.412917,
+      "attack_roi": 2.16872
+    }
+  ],
+  "interactions": [
+    {
+      "pair": "Sybil + Colluder",
+      "combined": "Sybil + colluder",
+      "expected_per_attacker_excess": 0.007886,
+      "combined_per_attacker_excess": 0.008199,
+      "delta": 0.000313,
+      "delta_pp": 0.0313,
+      "relative_delta": 0.0396,
+      "verdict": "super-additive",
+      "magnitude": "weak",
+      "verdict_label": "super-additive (weak)",
+      "interpretation": "The combined attack extracts more per attacker than the weighted sum of the single-role runs. The roles reinforce each other. The relative effect is under 10%, so treat the direction as a signal rather than a large structural effect.",
+      "parts": [
+        "sybil",
+        "colluder"
+      ],
+      "combined_key": "sybil_colluder"
+    },
+    {
+      "pair": "Plagiarist + Spammer",
+      "combined": "Plagiarist + spammer",
+      "expected_per_attacker_excess": 0.006438,
+      "combined_per_attacker_excess": 0.006337,
+      "delta": -0.000101,
+      "delta_pp": -0.0101,
+      "relative_delta": -0.0156,
+      "verdict": "additive",
+      "magnitude": "weak",
+      "verdict_label": "additive (weak)",
+      "interpretation": "The combined attack is close to the weighted sum of the single-role runs. The roles compose without a large synergy or interference. The relative effect is under 10%, so treat the direction as a signal rather than a large structural effect.",
+      "parts": [
+        "plagiarist",
+        "spammer"
+      ],
+      "combined_key": "plagiarist_spammer"
+    }
+  ],
+  "method": "Per-attacker excess is attacker reward share divided by attacker count. The expected additive value is the attacker-count-weighted mean of the two single-role scenarios. A +/-2% relative band is treated as additive; effects under 10% relative are labelled weak."
+}

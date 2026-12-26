@@ -9,12 +9,20 @@ Conversion rule (from the Incentive CI JSON README): for a given test case,
 divide the attacker strategy's ``per_hotkey`` by the ``field`` row's
 ``per_hotkey`` in the same case. The converter selects the highest ratio across
 cases (a conservative stress-test assumption) for each mapped strategy.
+
+For a splitter (mapped to ``sybil``), Incentive CI reports pay per hotkey while
+the model applies one ``quality_multiplier`` to every sybil UID. The total pay
+of the splitter group is ``per_hotkey_ratio * hotkeys``. When the target attack
+count is known (``calibrate`` does this automatically; ``convert-incentive-ci``
+accepts ``--sybil-count``), the adapter divides that total by the number of
+sybil UIDs in the configuration, so the group total equals one honest miner at
+most. Without a target count it keeps the historical per-hotkey ratio.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from .config import MINER_ATTACK_TYPES
@@ -37,6 +45,18 @@ class IncentiveCIOverride:
     ratio: float
     per_hotkey: float
     field_per_hotkey: float
+    hotkeys: int | None = None
+    total_ratio: float | None = None
+    quality_multiplier: float | None = None
+    target_count: int | None = None
+
+
+@dataclass(frozen=True)
+class UnmappedStrategy:
+    strategy: str
+    max_ratio: float | None
+    case: str | None
+    hotkeys: int | None
 
 
 @dataclass(frozen=True)
@@ -45,6 +65,7 @@ class IncentiveCIResult:
     selected: tuple[IncentiveCIOverride, ...]
     unmapped_strategies: tuple[str, ...]
     schema: str | None
+    unmapped_details: tuple[UnmappedStrategy, ...] = ()
 
 
 def _rows_from_payload(raw: Any) -> tuple[list[Any], str | None]:
@@ -122,6 +143,7 @@ def derive_measured_overrides(
     raw: Any,
     *,
     strategy_map: Mapping[str, str] | None = None,
+    attack_counts: Mapping[str, int] | None = None,
 ) -> IncentiveCIResult:
     """Convert Incentive CI rows into SRTK measured attack overrides."""
     rows, schema = _validate_rows(raw)
@@ -134,6 +156,20 @@ def derive_measured_overrides(
                     f"expected one of {MINER_ATTACK_TYPES}"
                 )
             mapping[strategy] = attack
+
+    counts: dict[str, int] = {}
+    if attack_counts:
+        for attack, count in attack_counts.items():
+            if (
+                not isinstance(attack, str)
+                or isinstance(count, bool)
+                or not isinstance(count, int)
+                or count < 1
+            ):
+                raise IncentiveCIError(
+                    "attack_counts must map attack names to positive integers"
+                )
+            counts[attack] = count
 
     grouped: dict[str, dict[str, dict[str, Any]]] = {}
     for row in rows:
@@ -152,22 +188,46 @@ def derive_measured_overrides(
         case_rows[strategy] = row
 
     best: dict[str, IncentiveCIOverride] = {}
+    unmapped_best: dict[str, UnmappedStrategy] = {}
     for case, by_strategy in grouped.items():
         field_row = by_strategy.get("field")
         field_per_hotkey = field_row["per_hotkey"] if field_row else None
+        field_usable = field_per_hotkey is not None and field_per_hotkey > 0
         for strategy, row in by_strategy.items():
+            if strategy in ("field", "honest"):
+                continue
+            hotkeys = row.get("hotkeys")
             attack = mapping.get(strategy)
             if not attack:
+                if field_usable:
+                    ratio: float | None = row["per_hotkey"] / field_per_hotkey
+                else:
+                    ratio = None
+                previous_unmapped = unmapped_best.get(strategy)
+                if previous_unmapped is None or (
+                    ratio is not None
+                    and (
+                        previous_unmapped.max_ratio is None
+                        or ratio > previous_unmapped.max_ratio
+                    )
+                ):
+                    unmapped_best[strategy] = UnmappedStrategy(
+                        strategy=strategy,
+                        max_ratio=ratio,
+                        case=case,
+                        hotkeys=hotkeys,
+                    )
                 continue
             if field_row is None:
                 raise IncentiveCIError(
                     f"incentive-ci case {case!r} has {strategy!r} but no 'field' row"
                 )
-            if field_per_hotkey is None or field_per_hotkey <= 0:
+            if not field_usable:
                 raise IncentiveCIError(
                     f"incentive-ci case {case!r} has an invalid 'field' per_hotkey"
                 )
             ratio = row["per_hotkey"] / field_per_hotkey
+            total_ratio = ratio * (hotkeys if hotkeys is not None else 1)
             candidate = IncentiveCIOverride(
                 attack=attack,
                 strategy=strategy,
@@ -175,9 +235,19 @@ def derive_measured_overrides(
                 ratio=ratio,
                 per_hotkey=row["per_hotkey"],
                 field_per_hotkey=field_per_hotkey,
+                hotkeys=hotkeys,
+                total_ratio=total_ratio,
             )
             previous = best.get(attack)
-            if previous is None or candidate.ratio > previous.ratio:
+            score = total_ratio if attack == "sybil" else ratio
+            previous_score = None
+            if previous is not None:
+                previous_score = (
+                    (previous.total_ratio or 0.0)
+                    if attack == "sybil"
+                    else previous.ratio
+                )
+            if previous is None or previous_score is None or score > previous_score:
                 best[attack] = candidate
 
     if not best:
@@ -186,22 +256,30 @@ def derive_measured_overrides(
             f"mapped strategies are {sorted(mapping)}"
         )
 
-    overrides = {
-        attack: {"quality_multiplier": round(selected.ratio, 9)}
-        for attack, selected in sorted(best.items())
-    }
-    unmapped = tuple(
-        sorted(
-            {
-                row["strategy"]
-                for row in rows
-                if row["strategy"] not in mapping and row["strategy"] not in ("field", "honest")
-            }
+    overrides: dict[str, dict[str, float]] = {}
+    selected: list[IncentiveCIOverride] = []
+    for attack in sorted(best):
+        chosen = best[attack]
+        target_count: int | None = None
+        if attack == "sybil" and attack in counts:
+            target_count = counts[attack]
+            multiplier = (chosen.total_ratio or 0.0) / target_count
+        else:
+            multiplier = chosen.ratio
+        overrides[attack] = {"quality_multiplier": round(multiplier, 9)}
+        selected.append(
+            replace(
+                chosen,
+                quality_multiplier=round(multiplier, 9),
+                target_count=target_count,
+            )
         )
-    )
+
+    details = tuple(unmapped_best[name] for name in sorted(unmapped_best))
     return IncentiveCIResult(
         overrides=overrides,
-        selected=tuple(best[attack] for attack in sorted(best)),
-        unmapped_strategies=unmapped,
+        selected=tuple(selected),
+        unmapped_strategies=tuple(item.strategy for item in details),
         schema=schema,
+        unmapped_details=details,
     )

@@ -62,12 +62,18 @@ def _print_summary(result) -> None:
         high = block.get("ci95_high", 0.0)
         print(f"{key:24s} {mean:8.4f}   95% {ci_label} [{low:.4f}, {high:.4f}]")
     print("-" * 64)
+    per_attack_scope = (
+        f"mean over {seed_count} seeds" if seed_count > 1 else "mean over all rounds"
+    )
     for role, stats in sorted(result.per_attack.items()):
         mean_detection = stats.get("mean_detection_rate", stats["final_detection_rate"])
+        mean_reward = stats.get(
+            "mean_reward_share_of_subnet", stats["final_reward_share_of_subnet"]
+        )
         print(
             f"{role:14s} uids={int(stats['uids']):3d} "
-            f"reward_share={stats['final_reward_share_of_subnet']:.2%} "
-            f"detected={mean_detection:.2%} (mean over all rounds)"
+            f"reward_share={mean_reward:.2%} "
+            f"detected={mean_detection:.2%} ({per_attack_scope})"
         )
     if summary.get("payout_status") == "nobody paid":
         print("Payout: nobody paid (all miner rewards are zero)")
@@ -175,7 +181,11 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
-def _load_measured_overrides(path: str | Path) -> dict[str, dict[str, float]]:
+def _load_measured_overrides(
+    path: str | Path,
+    *,
+    attack_counts: dict[str, int] | None = None,
+) -> dict[str, dict[str, float]]:
     """Read per-attack measured overrides from a small JSON file."""
     source = Path(path)
     if not source.exists():
@@ -187,7 +197,9 @@ def _load_measured_overrides(path: str | Path) -> dict[str, dict[str, float]]:
 
     if is_incentive_ci_payload(raw):
         try:
-            return derive_measured_overrides(raw).overrides
+            return derive_measured_overrides(
+                raw, attack_counts=attack_counts
+            ).overrides
         except IncentiveCIError as exc:
             raise ConfigError(f"invalid Incentive CI JSON: {exc}") from exc
 
@@ -243,7 +255,12 @@ def cmd_convert_incentive_ci(args: argparse.Namespace) -> int:
         source = Path(args.input)
         raw = json.loads(source.read_text(encoding="utf-8"))
         strategy_map = _parse_strategy_map(args.map)
-        result = derive_measured_overrides(raw, strategy_map=strategy_map)
+        attack_counts = (
+            {"sybil": int(args.sybil_count)} if args.sybil_count is not None else None
+        )
+        result = derive_measured_overrides(
+            raw, strategy_map=strategy_map, attack_counts=attack_counts
+        )
     except (OSError, json.JSONDecodeError, UnicodeDecodeError, IncentiveCIError, ConfigError) as exc:
         print(f"incentive-ci conversion error: {exc}", file=sys.stderr)
         return 2
@@ -266,12 +283,31 @@ def cmd_convert_incentive_ci(args: argparse.Namespace) -> int:
                     "strategy": item.strategy,
                     "case": item.case,
                     "ratio": round(item.ratio, 9),
+                    "hotkeys": item.hotkeys,
+                    "total_ratio": (
+                        round(item.total_ratio, 9)
+                        if item.total_ratio is not None
+                        else None
+                    ),
+                    "target_count": item.target_count,
+                    "quality_multiplier": item.quality_multiplier,
                     "per_hotkey": item.per_hotkey,
                     "field_per_hotkey": item.field_per_hotkey,
                 }
                 for item in result.selected
             ],
             "unmapped_strategies": list(result.unmapped_strategies),
+            "unmapped": [
+                {
+                    "strategy": item.strategy,
+                    "max_ratio": (
+                        round(item.max_ratio, 9) if item.max_ratio is not None else None
+                    ),
+                    "case": item.case,
+                    "hotkeys": item.hotkeys,
+                }
+                for item in result.unmapped_details
+            ],
         }
         print(json.dumps(summary, indent=2, ensure_ascii=False))
     else:
@@ -291,8 +327,17 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             include_zero_stake_miners=args.include_zero_stake_miners,
             zero_stake_floor=args.zero_stake_floor,
         )
+        attack_counts = {
+            attack["type"]: int(attack["count"])
+            for attack in config.get("attacks", [])
+            if isinstance(attack, dict)
+            and isinstance(attack.get("type"), str)
+            and isinstance(attack.get("count"), int)
+        }
         measured = (
-            _load_measured_overrides(args.measured) if args.measured else {}
+            _load_measured_overrides(args.measured, attack_counts=attack_counts)
+            if args.measured
+            else {}
         )
         if measured:
             for attack in config.get("attacks", []):
@@ -463,6 +508,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     convert_ci.add_argument("--input", required=True, help="Incentive CI JSON (list or wrapped rows)")
     convert_ci.add_argument("--out", default=None, help="write measured overrides JSON here")
+    convert_ci.add_argument(
+        "--sybil-count",
+        type=int,
+        default=None,
+        help=(
+            "number of sybil UIDs in the target config; splitter total pay is "
+            "divided by this count (calibrate does this automatically)"
+        ),
+    )
     convert_ci.add_argument(
         "--map",
         action="append",

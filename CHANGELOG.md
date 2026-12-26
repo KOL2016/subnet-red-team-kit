@@ -4,6 +4,29 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.4.0 — 2026-12-26
+
+Response to the second round of external trials: [Issue #1 retest — Swift Bot Labs](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3 — AncungAulia / Assay](https://github.com/KOL2016/subnet-red-team-kit/issues/3), and [Issue #4 — mryavascann / Loophole](https://github.com/KOL2016/subnet-red-team-kit/issues/4). The release fixes reporting-semantic bugs, adds winner-take-all payout and independent honest false-positive control, and aligns the Incentive CI adapter with multi-hotkey splitter measurements.
+
+### Fixed
+
+- **Zero-reward attacks no longer fail detection.** When attackers earn zero reward share (`attacker_reward_share <= 1e-12`), `evaluate_result` marks the detection-rate check `skipped: true` instead of failing the gate. A subnet whose consensus already blocks the attack now passes on the applicable checks (Issue #4).
+- **Zero registration cost skips ROI.** When `registration_cost <= 0`, the attack-ROI check is skipped with an explicit reason instead of reporting an artificial `1.0` multiplier (Issue #1 retest). Positive costs still enforce the threshold, including extreme-cost negative ROI.
+- **Per-attack rows are means over all rounds and all seeds.** `per_attack` now reports `mean_reward_share_of_subnet`, `mean_reward_share_of_attackers`, `mean_detection_rate`, and related means across every round and every seed (`seed_count`). The old `final_*` fields remain for backward compatibility and are labelled as representative-seed final-round values. CLI per-role lines, the HTML table, and the bar chart now use the means; multi-seed output labels the scope (`mean over N seeds`) instead of silently printing the first seed (Issues #3 and #4).
+- **Incentive CI splitter scaling.** `splitter -> sybil` now scales each case's ratio by `hotkeys / target_count`: `quality_multiplier = per_hotkey_ratio * hotkeys / sybil_count`. On the real `sn13` fixture with 8 configured sybil hotkeys, `0.5 * 2 / 8 = 0.125` instead of `0.5`. Scaling applies when an attack count is known (`calibrate --measured` passes counts from the config; `convert-incentive-ci --sybil-count N` sets it explicitly); without a count the legacy `0.5` is retained for compatibility. Sybil case selection and `unmapped_details` use the highest total ratio and record `case`, highest ratio, and `hotkeys` (Issue #1 retest).
+- **Single-validator subnets are modelable.** `num_validators` minimum relaxed from 3 to 1 (at least one honest validator still required); `snapshot calibrate` accepts one nonzero-stake validator (Issue #3).
+
+### Added
+
+- **Winner-take-all payout.** New `payout = "proportional" | "winner_take_all"` (default `proportional`) and `winner_margin` (default `0.10`). Under winner-take-all the highest-consensus miner takes the full round pool; exact ties go to the lower UID; if the leader's margin over the runner-up is at or below `winner_margin`, the whole round is burned (Issue #3). The standing-champion state and per-flaw paid-once rule remain unimplemented boundaries.
+- **Independent honest false-positive rate.** `honest_false_positive_rate` (0–1, optional) separates honest detection probability from `detector_sensitivity`; when omitted the previous `detector_sensitivity * 0.01` behavior is preserved (Issue #3).
+- **16 new tests (total 102):** gate skip semantics, all-round and multi-seed per-attack means, winner-take-all payout/tie/burn, honest false-positive independence, single-validator runs and snapshot calibration, Incentive CI splitter scaling and unmapped details, CLI `--sybil-count`, and configuration validation.
+
+### Documented
+
+- [`docs/model-boundaries.md`](docs/model-boundaries.md) is updated: proportional/winner-take-all payout is now modeled, the fixed `1`-unit reward pool and horizon invariance are stated as intentional, and remaining gaps are limited to plagiarist quality copying, per-flaw paid-once, standing-champion state, immunity semantics, `strength` payoff separation, and multi-round memory.
+- [`docs/external-trials.md`](docs/external-trials.md) records the Issue #1 retest and Trials 3–4.
+
 ## 0.3.3 — 2026-12-26
 
 Follow-up correction to the first external trial: Swift Bot Labs confirmed on

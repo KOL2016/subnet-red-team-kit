@@ -307,7 +307,24 @@ class EmissionAndZeroStakeCalibrationTests(unittest.TestCase):
         result = run_simulation(parsed, rounds=15, seed=11)
         self.assertTrue(result.summary["attacker_reward_share"]["mean"] >= 0.0)
 
-    def test_zero_stake_mode_never_relaxes_three_validator_floor(self) -> None:
+    def test_single_validator_snapshot_is_modelable_and_zero_validators_rejected(self) -> None:
+        one_validator = normalize_snapshot(
+            {
+                "netuid": 98,
+                "neurons": [
+                    {"uid": 0, "stake": 100.0, "incentive": 0.0, "validator_permit": True},
+                    {"uid": 1, "stake": 0.0, "incentive": 0.0, "validator_permit": False},
+                    {"uid": 2, "stake": 0.0, "incentive": 0.0, "validator_permit": False},
+                    {"uid": 3, "stake": 0.0, "incentive": 0.0, "validator_permit": False},
+                ],
+            }
+        )
+        cfg = calibrate_config(one_validator, include_zero_stake_miners=True)
+        self.assertEqual(cfg["num_validators"], 1)
+        parsed = from_dict(cfg)
+        result = run_simulation(parsed, rounds=3, seed=1)
+        self.assertEqual(result.summary["validator_count"], 1)
+
         snap = normalize_snapshot(
             {
                 "netuid": 99,
@@ -320,10 +337,12 @@ class EmissionAndZeroStakeCalibrationTests(unittest.TestCase):
                 ],
             }
         )
+        snap["neurons"] = [n for n in snap["neurons"] if not n["validator_permit"]]
         with self.assertRaises(SnapshotError) as ctx:
             calibrate_config(snap, include_zero_stake_miners=True)
-        self.assertTrue(str(ctx.exception).startswith("snapshot needs at least three nonzero-stake validators"))
-        self.assertIn("weighted-median", str(ctx.exception))
+        self.assertTrue(
+            str(ctx.exception).startswith("snapshot needs at least one nonzero-stake validator")
+        )
 
     def test_invalid_zero_stake_floor_rejected_only_when_enabled(self) -> None:
         snap = _testnet_style_snapshot()

@@ -110,10 +110,37 @@ def evaluate_result(
         and not isinstance(attacker_count, bool)
         and int(attacker_count) == 0
     )
+    attacker_share = _mean(summary, "attacker_reward_share")
+    attackers_earned_nothing = attacker_share <= 1e-12
+    config = result.get("config", {})
+    registration_cost = (
+        config.get("registration_cost") if isinstance(config, dict) else None
+    )
+    free_registration = (
+        isinstance(registration_cost, (int, float))
+        and not isinstance(registration_cost, bool)
+        and float(registration_cost) <= 0
+    )
     checks: list[dict[str, Any]] = []
     for key, label, operator, threshold, unit in _metric_rows(thresholds):
         value = _mean(summary, key)
-        skipped = no_attackers and key == "detection_rate"
+        skip_reason = None
+        if key == "detection_rate":
+            if no_attackers:
+                skip_reason = (
+                    "no attackers in this subnet; detection rate is not applicable"
+                )
+            elif attackers_earned_nothing:
+                skip_reason = (
+                    "attackers earned zero reward share; detection rate is not "
+                    "a failure condition"
+                )
+        elif key == "attack_roi" and free_registration:
+            skip_reason = (
+                "registration_cost is zero; attack ROI is undefined, so the "
+                "ROI threshold is not applicable"
+            )
+        skipped = skip_reason is not None
         passed = True if skipped else (
             value <= threshold if operator == "<=" else value >= threshold
         )
@@ -128,7 +155,7 @@ def evaluate_result(
             "skipped": skipped,
         }
         if skipped:
-            check["reason"] = "no attackers in this subnet; detection rate is not applicable"
+            check["reason"] = skip_reason
         checks.append(check)
 
     failed = sum(

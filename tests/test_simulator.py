@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import io
 import json
 import random
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from statistics import mean
@@ -14,7 +16,7 @@ from redteam.config import DEFAULT_TOML, AttackSpec, SubnetConfig, load_config
 from redteam.gate import evaluate_result, thresholds_from_preset
 from redteam.models import Miner
 from redteam.report import write_html
-from redteam.scoring import compute_rewards, compute_round_metrics
+from redteam.scoring import compute_rewards, compute_round_metrics, update_detection
 from redteam.simulator import run_simulation
 
 
@@ -450,6 +452,153 @@ class SimulatorTests(unittest.TestCase):
             report = (out_dir / "report.html").read_text(encoding="utf-8")
             self.assertIn("Seed 7 · 50 rounds", report)
             self.assertIn("consensus weighted_median", report)
+
+    def test_per_attack_reward_share_is_all_round_mean(self) -> None:
+        result = run_simulation(self.config, rounds=12, seed=42)
+        role_sum = sum(
+            stats["mean_reward_share_of_subnet"]
+            for stats in result.per_attack.values()
+        )
+        self.assertAlmostEqual(
+            role_sum, result.summary["attacker_reward_share"]["mean"], places=6
+        )
+        final_sum = sum(
+            stats["final_reward_share_of_subnet"]
+            for stats in result.per_attack.values()
+        )
+        self.assertNotAlmostEqual(final_sum, role_sum, places=4)
+        attacker_share_sum = sum(
+            stats["mean_reward_share_of_attackers"]
+            for stats in result.per_attack.values()
+        )
+        self.assertAlmostEqual(attacker_share_sum, 1.0, places=6)
+
+    def test_multi_seed_per_attack_means_all_seeds(self) -> None:
+        result = run_simulation(self.config, rounds=6, seed=42, seeds=3)
+        singles = [
+            run_simulation(self.config, rounds=6, seed=seed)
+            for seed in (42, 43, 44)
+        ]
+        for role, stats in result.per_attack.items():
+            expected = mean(
+                single.per_attack[role]["mean_reward_share_of_subnet"]
+                for single in singles
+            )
+            self.assertAlmostEqual(
+                stats["mean_reward_share_of_subnet"], expected, places=6
+            )
+            self.assertEqual(stats["seed_count"], 3)
+        self.assertNotAlmostEqual(
+            result.per_attack["lazy"]["mean_reward_share_of_subnet"],
+            singles[0].per_attack["lazy"]["mean_reward_share_of_subnet"],
+            places=6,
+        )
+
+    def test_cli_per_attack_label_reports_seed_scope_and_mean_reward(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path = Path(tmp) / "subnet.toml"
+            config_path.write_text(DEFAULT_TOML, encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = main(
+                    [
+                        "run",
+                        "--config",
+                        str(config_path),
+                        "--out",
+                        str(out_dir),
+                        "--rounds",
+                        "4",
+                        "--seeds",
+                        "3",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            output = buffer.getvalue()
+            self.assertIn("mean over 3 seeds", output)
+            self.assertIn("reward_share=", output)
+
+    def test_winner_take_all_pays_top_uid_only_and_ties_to_lower_uid(self) -> None:
+        config = SubnetConfig(
+            name="wta",
+            num_miners=3,
+            num_validators=1,
+            colluder_validator_fraction=0.0,
+            weight_copier_fraction=0.0,
+            registration_cost=0.01,
+            payout="winner_take_all",
+            winner_margin=0.0,
+            rounds=10,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        miners = [
+            Miner(uid=0, role="honest", quality=0.5, stake=0.5),
+            Miner(uid=1, role="lazy", quality=0.5, stake=0.25, detectability=0.5),
+            Miner(uid=2, role="honest", quality=0.5, stake=0.25),
+        ]
+        gross, _ = compute_rewards([0.2, 0.5, 0.3], miners, config, horizon_rounds=10)
+        self.assertEqual(gross, [0.0, 1.0, 0.0])
+        tied, _ = compute_rewards([0.4, 0.4, 0.2], miners, config, horizon_rounds=10)
+        self.assertEqual(tied, [1.0, 0.0, 0.0])
+
+    def test_winner_take_all_burns_round_when_margin_is_not_met(self) -> None:
+        config = SubnetConfig(
+            name="wta-margin",
+            num_miners=3,
+            num_validators=1,
+            colluder_validator_fraction=0.0,
+            weight_copier_fraction=0.0,
+            registration_cost=0.01,
+            payout="winner_take_all",
+            winner_margin=0.10,
+            rounds=10,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        miners = [
+            Miner(uid=0, role="honest", quality=0.5, stake=0.5),
+            Miner(uid=1, role="lazy", quality=0.5, stake=0.25, detectability=0.5),
+            Miner(uid=2, role="honest", quality=0.5, stake=0.25),
+        ]
+        burned, roi = compute_rewards(
+            [0.40, 0.37, 0.23], miners, config, horizon_rounds=10
+        )
+        self.assertEqual(burned, [0.0, 0.0, 0.0])
+        self.assertAlmostEqual(roi, -1.0, places=9)
+        paid, _ = compute_rewards(
+            [0.50, 0.40, 0.10], miners, config, horizon_rounds=10
+        )
+        self.assertEqual(paid, [1.0, 0.0, 0.0])
+
+    def test_honest_false_positive_rate_is_independent_of_detector_sensitivity(self) -> None:
+        miners = [Miner(uid=0, role="honest", quality=0.5, stake=1.0)]
+        always = SubnetConfig(
+            num_miners=2,
+            num_validators=1,
+            colluder_validator_fraction=0.0,
+            weight_copier_fraction=0.0,
+            immunity_rounds=0,
+            detector_sensitivity=0.01,
+            honest_false_positive_rate=1.0,
+        )
+        update_detection(miners, always, random.Random(1), 0)
+        self.assertTrue(miners[0].detected)
+        never = replace(always, detector_sensitivity=1.0, honest_false_positive_rate=0.0)
+        miners[0].detected = False
+        update_detection(miners, never, random.Random(1), 0)
+        self.assertFalse(miners[0].detected)
+
+    def test_single_validator_subnet_runs(self) -> None:
+        config = SubnetConfig(
+            name="single-validator",
+            num_miners=3,
+            num_validators=1,
+            colluder_validator_fraction=0.0,
+            weight_copier_fraction=0.0,
+            attacks=(AttackSpec("lazy", 1, 0.5),),
+        )
+        result = run_simulation(config, rounds=3, seed=1)
+        self.assertEqual(result.summary["validator_count"], 1)
 
     def test_zero_attacker_subnet_passes_all_gate_presets(self) -> None:
         config = SubnetConfig(

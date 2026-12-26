@@ -47,6 +47,30 @@ class IncentiveCIAdapterTests(unittest.TestCase):
         self.assertIn("inflater", result.unmapped_strategies)
         self.assertNotIn("field", result.unmapped_strategies)
 
+    def test_splitter_quality_is_scaled_by_target_sybil_count(self) -> None:
+        result = derive_measured_overrides(self.rows, attack_counts={"sybil": 8})
+        self.assertEqual(result.overrides["plagiarist"], {"quality_multiplier": 0.625027295})
+        self.assertEqual(result.overrides["sybil"], {"quality_multiplier": 0.125})
+        selected = {item.attack: item for item in result.selected}
+        sybil = selected["sybil"]
+        self.assertEqual(sybil.case, "sybil split x2")
+        self.assertEqual(sybil.hotkeys, 2)
+        self.assertAlmostEqual(sybil.total_ratio, 1.0, places=9)
+        self.assertEqual(sybil.target_count, 8)
+        self.assertEqual(sybil.quality_multiplier, 0.125)
+
+        twelve = derive_measured_overrides(self.rows, attack_counts={"sybil": 12})
+        self.assertEqual(twelve.overrides["sybil"], {"quality_multiplier": 0.083333333})
+
+    def test_unmapped_details_report_highest_ratio_and_case(self) -> None:
+        result = derive_measured_overrides(self.rows)
+        details = {item.strategy: item for item in result.unmapped_details}
+        self.assertEqual(tuple(details), result.unmapped_strategies)
+        inflater = details["inflater"]
+        self.assertEqual(inflater.case, "inflater 4x, first 3 rounds")
+        self.assertAlmostEqual(inflater.max_ratio, 0.925919255, places=9)
+        self.assertEqual(inflater.hotkeys, 1)
+
     def test_invalid_rows_are_rejected(self) -> None:
         with self.assertRaises(IncentiveCIError):
             derive_measured_overrides({"rows": []})
@@ -64,6 +88,10 @@ class IncentiveCIAdapterTests(unittest.TestCase):
                 self.rows,
                 strategy_map={"copier": "not_an_attack"},
             )
+        with self.assertRaises(IncentiveCIError):
+            derive_measured_overrides(self.rows, attack_counts={"sybil": 0})
+        with self.assertRaises(IncentiveCIError):
+            derive_measured_overrides(self.rows, attack_counts={"sybil": True})
 
     def test_measured_loader_auto_detects_incentive_ci(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -102,6 +130,73 @@ class IncentiveCIAdapterTests(unittest.TestCase):
             summary = json.loads(buffer.getvalue())
             self.assertEqual(summary["schema"], "incentive-ci/run-v1")
             self.assertIn("inflater", summary["unmapped_strategies"])
+            unmapped = {item["strategy"]: item for item in summary["unmapped"]}
+            self.assertEqual(unmapped["inflater"]["case"], "inflater 4x, first 3 rounds")
+            self.assertAlmostEqual(unmapped["inflater"]["max_ratio"], 0.925919255, places=9)
+
+    def test_convert_cli_sybil_count_scales_splitter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "run.json"
+            out = Path(tmp) / "measured.json"
+            source.write_text(json.dumps(self.rows), encoding="utf-8")
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = cli.main(
+                    [
+                        "convert-incentive-ci",
+                        "--input",
+                        str(source),
+                        "--out",
+                        str(out),
+                        "--sybil-count",
+                        "8",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            overrides = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(overrides["sybil"], {"quality_multiplier": 0.125})
+            summary = json.loads(buffer.getvalue())
+            selected = {item["attack"]: item for item in summary["selected"]}
+            self.assertEqual(selected["sybil"]["target_count"], 8)
+            self.assertEqual(selected["sybil"]["hotkeys"], 2)
+            self.assertEqual(selected["sybil"]["quality_multiplier"], 0.125)
+
+    def test_calibrate_auto_scales_sybil_to_configured_attack_count(self) -> None:
+        neurons = [
+            {"uid": uid, "stake": 100.0, "incentive": 0.0, "validator_permit": True}
+            for uid in range(3)
+        ] + [
+            {"uid": uid, "stake": 1.0, "incentive": 0.1, "validator_permit": False}
+            for uid in range(3, 23)
+        ]
+        fixture = Path(__file__).parent / "fixtures" / "incentive_ci_sn13.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot_path = Path(tmp) / "snapshot.json"
+            out_path = Path(tmp) / "calibrated.json"
+            snapshot_path.write_text(
+                json.dumps({"netuid": 88, "block": 1, "neurons": neurons}),
+                encoding="utf-8",
+            )
+            buffer = io.StringIO()
+            with redirect_stdout(buffer):
+                code = cli.main(
+                    [
+                        "calibrate",
+                        "--snapshot",
+                        str(snapshot_path),
+                        "--out",
+                        str(out_path),
+                        "--measured",
+                        str(fixture),
+                    ]
+                )
+            self.assertEqual(code, 0, buffer.getvalue())
+            config = json.loads(out_path.read_text(encoding="utf-8"))
+        sybil = next(a for a in config["attacks"] if a["type"] == "sybil")
+        self.assertEqual(sybil["count"], 1)
+        self.assertEqual(sybil["quality_multiplier"], 1.0)
+        plagiarist = next(a for a in config["attacks"] if a["type"] == "plagiarist")
+        self.assertEqual(plagiarist["quality_multiplier"], 0.625027295)
 
 
 if __name__ == "__main__":

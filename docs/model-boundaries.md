@@ -3,9 +3,9 @@
 Subnet Red Team Kit is a deliberately small local model of a Bittensor-style
 subnet incentive mechanism. It is not a chain-exact replica. This page lists
 the places where a setting or an attack does not yet match chain behavior, so a
-result is not over-read. The list was expanded from the second external trial,
-[Issue #2](https://github.com/KOL2016/subnet-red-team-kit/issues/2), on
-25 December 2026.
+result is not over-read. The list was expanded from external trials [Issue #2](https://github.com/KOL2016/subnet-red-team-kit/issues/2),
+[Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), and
+[Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4) on 25–26 December 2026.
 
 ## Settings that are metadata only
 
@@ -46,9 +46,13 @@ setting name.
    sample and multiplies it by `quality_multiplier` (default `0.98`). It does
    **not** copy the best honest miner's quality. A configuration with a few
    high-quality honest miners is therefore not the worst case for plagiarism.
-2. **Payout is proportional.** Consensus weights become proportional rewards
-   (with an optional miner-stake overlay). Winner-takes-all payout is not
-   implemented; there is no `payout_rule` switch yet.
+2. **Payout modes.** `payout = "proportional"` (default) turns consensus
+   weights into proportional rewards (with an optional miner-stake overlay).
+   `payout = "winner_take_all"` pays the round pool only to the highest-consensus
+   miner; exact ties go to the lower UID (an approximation of first-seen), and a
+   margin at or below `winner_margin` (default `0.10`) burns the whole round.
+   Standing-champion persistence and per-flaw paid-once accounting are still not
+   modeled.
 3. **Immunity.** In this version, `immunity_rounds` suppresses detection for
    new UIDs. On chain, immunity protects a new UID from deregistration while
    validators can still score it zero. Because this simulator has no
@@ -62,15 +66,22 @@ setting name.
 5. **Rounds are independent.** Each round resets detection and miner state.
    There is no persistent attacker memory: a second hotkey cannot arrive late,
    an attacker cannot pause after a bad week, and a seal submitted after a
-   deadline is not modeled.
+   deadline is not modeled. Winner-take-all also has no standing champion state
+   carried between rounds.
+6. **Reward pool is fixed, not per-round emission.** The total reward pool over
+   the whole horizon is 1 abstract unit, so a longer run does not earn more in
+   total; doubling `rounds` spreads the same pool thinner instead of doubling
+   cumulative earnings. This is intentional normalization for comparing designs,
+   not chain emission accounting (Issue #1 retest).
+7. **Per-flaw paid once is not modeled.** The simulator pays every round; a
+   bug-bounty-style rule where each flaw is paid once to its first finder and
+   later rounds burn is not implemented (Issue #4).
 
 ## Planned changes
 
 These gaps require model changes and regression tests, not a one-line fix.
-They are tracked in Issue #2 and scheduled for the next minor line:
+They are tracked in Issues #2–#4 and scheduled for the next minor line:
 
-- Add an explicit `payout_rule` (proportional vs winner-takes-all), keeping
-  proportional as the default.
 - Let plagiarists copy the best honest miner's quality, with a configurable
   target and a test that pins the worst-case behavior.
 - Align immunity with chain behavior: protect against deregistration, not

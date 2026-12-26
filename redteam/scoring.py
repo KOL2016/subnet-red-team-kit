@@ -33,7 +33,9 @@ def update_detection(
     `detectability` comes from the attack's config override when provided,
     otherwise from `attacks.DETECTABILITY`. `strength` is a linear 0.5x..1.0x
     detector-effectiveness multiplier; it does not change miner quality.
-    Honest miners have a small false-positive probability.
+    Honest miners have a false-positive probability fixed by
+    `config.honest_false_positive_rate` when provided, otherwise
+    `detector_sensitivity * 0.01`.
     """
     for miner in miners:
         miner.detected = False
@@ -47,8 +49,12 @@ def update_detection(
                 * (0.5 + 0.5 * _clip(miner.strength))
             )
         else:
-            probability = config.detector_sensitivity * 0.01
-        miner.detected = rng.random() < probability
+            probability = (
+                config.honest_false_positive_rate
+                if config.honest_false_positive_rate is not None
+                else config.detector_sensitivity * 0.01
+            )
+        miner.detected = rng.random() < _clip(probability)
 
 
 def score_round(
@@ -96,6 +102,31 @@ def score_round(
     return rows
 
 
+def _apply_winner_take_all(gross: list[float], margin: float) -> list[float]:
+    """Pay the top consensus UID only, or nobody when the margin is too small.
+
+    Exact ties select the lowest UID (first-seen commitment). With
+    ``margin > 0`` the winner must beat the runner-up by more than that
+    relative margin; otherwise the whole round is burned.
+    """
+    n_miners = len(gross)
+    if n_miners == 0:
+        return []
+    top = max(gross)
+    if top <= 0:
+        return [0.0] * n_miners
+    winner = min(i for i, value in enumerate(gross) if abs(value - top) <= 1e-12)
+    runner = max(
+        (gross[i] for i in range(n_miners) if i != winner),
+        default=0.0,
+    )
+    if margin > 0 and runner > 0 and (top - runner) / runner <= margin:
+        return [0.0] * n_miners
+    paid = [0.0] * n_miners
+    paid[winner] = 1.0
+    return paid
+
+
 def compute_rewards(
     consensus: list[float],
     miners: list[Miner],
@@ -114,7 +145,10 @@ def compute_rewards(
     explicit opt-in experiment). With equal miner stakes every
     factor is 1.0; with w = 0.0 miner stake is ignored. If all consensus weights
     are zero (or all effective weights are zero), gross rewards are all zero and
-    no miner is paid.
+    no miner is paid. With ``config.payout = "winner_take_all"``, the single
+    highest effective weight receives the whole round (ties to the lowest UID),
+    and a winner whose lead over the runner-up is not greater than
+    ``config.winner_margin`` burns the round instead.
 
     Registration cost is a one-time cost at entry, amortized over the simulation
     horizon. The gross reward shares above sum to 1 per round; the total reward
@@ -157,6 +191,9 @@ def compute_rewards(
                 )
         else:
             gross = base
+
+    if config.payout == "winner_take_all":
+        gross = _apply_winner_take_all(gross, config.winner_margin)
 
     attackers = [m for m in miners if m.is_attacker]
     if not attackers:

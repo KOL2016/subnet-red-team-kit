@@ -39,7 +39,7 @@ def _svg_bar_chart(data: dict[str, float], width: int = 720, height: int = 280) 
     colors = ["#ff6b35", "#f7c59f", "#7a9e9f", "#4a7c8c", "#2d3142", "#b0c4b1"]
     parts = [
         f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Attack reward share">',
-        f'<text x="{pad_left}" y="18" font-size="14" fill="#2d3142">Final reward share by role</text>',
+        f'<text x="{pad_left}" y="18" font-size="14" fill="#2d3142">Mean reward share by role</text>',
         f'<line x1="{pad_left}" y1="{pad_top + chart_h}" x2="{width - pad_right}" y2="{pad_top + chart_h}" stroke="#d9d9d9" />',
     ]
     for i, (label, value) in enumerate(sorted(data.items(), key=lambda kv: kv[1], reverse=True)):
@@ -249,7 +249,12 @@ def _render_highlights(
         )
     top_role = max(
         per_attack.items(),
-        key=lambda item: float(item[1].get("final_reward_share_of_subnet", 0.0)),
+        key=lambda item: float(
+            item[1].get(
+                "mean_reward_share_of_subnet",
+                item[1].get("final_reward_share_of_subnet", 0.0),
+            )
+        ),
         default=(None, {}),
     )
     top_uid = max(
@@ -259,17 +264,23 @@ def _render_highlights(
     )
     bullets = []
     if top_role[0]:
+        mean_role_share = float(
+            top_role[1].get(
+                "mean_reward_share_of_subnet",
+                top_role[1].get("final_reward_share_of_subnet", 0.0),
+            )
+        )
         bullets.append(
             f"Largest role leak: <b>{html.escape(str(top_role[0]))}</b> — "
-            f"{_pct(float(top_role[1].get('final_reward_share_of_subnet', 0.0)))} "
-            f"of subnet rewards from {int(top_role[1].get('uids', 0))} UIDs."
+            f"{_pct(mean_role_share)} mean of subnet rewards from "
+            f"{int(top_role[1].get('uids', 0))} UIDs."
         )
     if top_uid:
         stake = float(top_uid.get("stake", 0.0))
         reward = float(top_uid.get("final_reward", 0.0))
         ratio = reward / stake if stake > 0 else 0.0
         bullets.append(
-            f"Top attacker UID: <b>{int(top_uid.get('uid', 0))}</b> "
+            f"Top attacker UID (final round): <b>{int(top_uid.get('uid', 0))}</b> "
             f"({html.escape(str(top_uid.get('role', 'unknown')))}) — "
             f"{_pct(reward)} of subnet rewards, {ratio:.2f}x its stake share."
         )
@@ -317,10 +328,37 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
 
     attack_series = [float(r.get("attacker_reward_share", 0.0)) for r in rounds]
     role_shares = {
-        role: float(stats.get("final_reward_share_of_subnet", 0.0))
+        role: float(
+            stats.get(
+                "mean_reward_share_of_subnet",
+                stats.get("final_reward_share_of_subnet", 0.0),
+            )
+        )
         for role, stats in per_attack.items()
     }
     seed_count = int(summary.get("seed_count", 1))
+    representative_seed = summary.get("representative_seed", config.get("seed", ""))
+    per_attack_scope = (
+        f"mean across all {seed_count} seeds and rounds"
+        if seed_count > 1
+        else "mean over all rounds"
+    )
+    share_header = (
+        f"Mean subnet reward share ({seed_count} seeds)"
+        if seed_count > 1
+        else "Mean subnet reward share (all rounds)"
+    )
+    detection_header = (
+        f"Mean detection rate ({seed_count} seeds)"
+        if seed_count > 1
+        else "Mean detection rate (all rounds)"
+    )
+    representative_note = (
+        f"Time series and top-UID table show seed {html.escape(str(representative_seed))} "
+        f"only; the per-role table and highlight averages use all {seed_count} seeds."
+        if seed_count > 1
+        else "Time series and top-UID table show the final-round rewards for this seed."
+    )
     ci_scope = str(summary.get("ci_scope", "round-to-round"))
     ci_label = "round-to-round" if ci_scope == "round-to-round" else "cross-seed"
     mean_note = "mean across rounds" if seed_count == 1 else f"mean across {seed_count} seeds"
@@ -339,11 +377,17 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
         mean_detection = float(
             stats.get("mean_detection_rate", stats.get("final_detection_rate", 0.0))
         )
+        mean_reward = float(
+            stats.get(
+                "mean_reward_share_of_subnet",
+                stats.get("final_reward_share_of_subnet", 0.0),
+            )
+        )
         rows.append(
             "<tr>"
             f"<td>{html.escape(role)}</td>"
             f"<td>{int(stats.get('uids', 0))}</td>"
-            f"<td>{_pct(float(stats.get('final_reward_share_of_subnet', 0.0)))}</td>"
+            f"<td>{_pct(mean_reward)}</td>"
             f"<td>{_pct(mean_detection)}</td>"
             "</tr>"
         )
@@ -480,14 +524,16 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
   <div class="panel">
     <p><b>Capture ratio.</b> Attacker reward share divided by attacker UID share. Below 1.0 means attackers are under-rewarded per UID; above 1.0 means they are over-rewarded.</p>
     <p><b>Attack ROI.</b> (Cumulative gross attacker reward − one-time registration cost) / one-time registration cost. 0 is break-even, 1.0 means 100% return, and values can be negative. Registration cost is amortized over the configured horizon so the mean per-round ROI equals the horizon ROI.</p>
-    <p><b>Detection rate.</b> Share of attacker UIDs the detector flags. Per-role detection in the table below is averaged over all rounds, not just the final round.</p>
+    <p><b>Detection rate.</b> Share of attacker UIDs the detector flags. Per-role detection and reward shares in the table below are averaged over all rounds (and all seeds when <code>--seeds N</code> is used), not just the first or final round.</p>
   </div>
 
   <h2>Attack surface</h2>
   <div class="panel">{_svg_bar_chart(role_shares)}</div>
+  <p class="small">Bars show each role's {html.escape(per_attack_scope)}.</p>
 
   <h2>Reward share over time</h2>
   <div class="panel">{_svg_line_chart(attack_series)}</div>
+  <p class="small">{representative_note}</p>
 
   <h2>Top leaking UIDs</h2>
   <div class="panel">{_render_top_attackers(miners)}</div>
@@ -496,7 +542,7 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
   <div class="panel">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Role</th><th>UIDs</th><th>Final subnet reward share</th><th>Mean detection rate (all rounds)</th></tr></thead>
+        <thead><tr><th>Role</th><th>UIDs</th><th>{html.escape(share_header)}</th><th>{html.escape(detection_header)}</th></tr></thead>
         <tbody>{table_rows}</tbody>
       </table>
     </div>
@@ -525,10 +571,10 @@ def write_html(result: dict[str, Any], path: str | Path) -> Path:
 
   <h2>Method and limits</h2>
   <div class="panel">
-    <p><b>Pipeline.</b> Build a population, score it through validator rows, normalize each row, aggregate with the configured consensus mode (stake-weighted median with excess-weight clipping by default; stake-weighted mean when <code>consensus = "mean"</code>), apply the miner stake overlay, normalize rewards, and aggregate metrics. {html.escape(str(summary.get('ci_method', '')))} is used for the 95% interval.</p>
-    <p><b>What is modeled.</b> UID limits, validator stake (consensus weights), miner stake (optional emission overlay, default weight 0.0 / stake-neutral), round-based dynamics, one-time registration cost amortized over the horizon, alpha emissions as reward shares, and either a Yuma-style weighted-median or stake-weighted-mean consensus. Per-attack quality multipliers and detectabilities can be overridden from measured values, including converted Incentive CI JSON.</p>
-    <p><b>Known simplifications in this version.</b> <code>tempo</code> is preserved as metadata and does not affect round-based dynamics. <code>immunity_rounds</code> suppresses detection for new UIDs; on-chain immunity protects against deregistration while validators may still score zero. <code>strength</code> raises detection probability (0.5× to 1.0×) and does not change miner quality. A plagiarist draws its own honest-quality sample and applies its multiplier instead of copying the best honest miner. Payouts are proportional, not winner-takes-all. See <code>docs/model-boundaries.md</code> for the full list and planned changes.</p>
-    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, chain-identical immunity/deregistration, winner-takes-all payout mechanics, live metagraph dynamics, smart-contract correctness, invariants, or backdoors. Economic gate results are not a correctness or security audit. Quality is a scalar; detection is exogenous and probabilistic.</p>
+    <p><b>Pipeline.</b> Build a population, score it through validator rows, normalize each row, aggregate with the configured consensus mode (stake-weighted median with excess-weight clipping by default; stake-weighted mean when <code>consensus = "mean"</code>), apply the miner stake overlay, apply the payout rule (proportional by default, or margin-gated winner-take-all), normalize rewards, and aggregate metrics. {html.escape(str(summary.get('ci_method', '')))} is used for the 95% interval.</p>
+    <p><b>What is modeled.</b> UID limits, validator stake (consensus weights), down to one validator, miner stake (optional emission overlay, default weight 0.0 / stake-neutral), round-based dynamics, one-time registration cost amortized over the horizon, alpha emissions as reward shares, either a Yuma-style weighted-median or stake-weighted-mean consensus, opt-in winner-take-all payout with a relative margin and tie-to-lower-UID, and an explicit honest false-positive rate. Per-attack quality multipliers and detectabilities can be overridden from measured values, including converted Incentive CI JSON.</p>
+    <p><b>Known simplifications in this version.</b> <code>tempo</code> is preserved as metadata and does not affect round-based dynamics. <code>immunity_rounds</code> suppresses detection for new UIDs; on-chain immunity protects against deregistration while validators may still score zero. <code>strength</code> raises detection probability (0.5× to 1.0×) and does not change miner quality. A plagiarist draws its own honest-quality sample and applies its multiplier instead of copying the best honest miner. Winner-take-all uses the current round's consensus margin and burns the round when the winner does not beat the runner-up by more than <code>winner_margin</code>; it does not persist a standing champion. Per-flaw paid-once payouts and multi-round attacker memory are not modeled. The reward pool over the whole horizon is fixed at 1 abstract unit, so a longer horizon does not increase total attacker earnings. See <code>docs/model-boundaries.md</code> for the full list and planned changes.</p>
+    <p><b>What is not modeled.</b> Exact Yuma bonds and dividends, permits, owner cut, alpha/TAO conversion, chain-identical immunity/deregistration, standing-champion or per-flaw payout rules, live metagraph dynamics, smart-contract correctness, invariants, or backdoors. Economic gate results are not a correctness or security audit. Quality is a scalar; detection is exogenous and probabilistic.</p>
     <p><b>Use.</b> Compare designs and catch regressions. Do not treat these numbers as a guarantee of mainnet behavior.</p>
   </div>
 

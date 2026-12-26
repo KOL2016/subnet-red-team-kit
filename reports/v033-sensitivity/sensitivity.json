@@ -1,0 +1,724 @@
+{
+  "config_name": "demo-subnet-a",
+  "rounds": 200,
+  "seed_count": 1,
+  "ci_scope": "round-to-round",
+  "base": {
+    "metrics": {
+      "attacker_reward_share": 0.204627,
+      "capture_ratio": 0.503697,
+      "detection_rate": 0.391538,
+      "attack_roi": 2.935131
+    },
+    "gate_balanced_passed": false
+  },
+  "axes": [
+    {
+      "parameter": "registration_cost",
+      "description": "One-time attacker registration cost per UID (amortized over the run).",
+      "points": [
+        {
+          "parameter": "registration_cost",
+          "value": 0.0,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 1.0
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              1.0,
+              1.0
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.001,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 6.870262
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              6.659536,
+              7.060848
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.002,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.004,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 0.967565
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              0.914884,
+              1.015212
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.01,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": -0.212974
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              -0.234046,
+              -0.193915
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.02,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": -0.606487
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              -0.617023,
+              -0.596958
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "registration_cost",
+          "value": 0.2,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": -0.960649
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              -0.961702,
+              -0.959696
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        }
+      ]
+    },
+    {
+      "parameter": "detector_sensitivity",
+      "description": "Base probability that a detector flags a detectable attacker.",
+      "points": [
+        {
+          "parameter": "detector_sensitivity",
+          "value": 0.0,
+          "metrics": {
+            "attacker_reward_share": 0.304923,
+            "capture_ratio": 0.750579,
+            "detection_rate": 0.0,
+            "attack_roi": 4.863896
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.304596,
+              0.305216
+            ],
+            "capture_ratio": [
+              0.749752,
+              0.751234
+            ],
+            "detection_rate": [
+              0.0,
+              0.0
+            ],
+            "attack_roi": [
+              4.857991,
+              4.869458
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "detector_sensitivity",
+          "value": 0.25,
+          "metrics": {
+            "attacker_reward_share": 0.267316,
+            "capture_ratio": 0.658008,
+            "detection_rate": 0.157115,
+            "attack_roi": 4.140689
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.264309,
+              0.270081
+            ],
+            "capture_ratio": [
+              0.649726,
+              0.664895
+            ],
+            "detection_rate": [
+              0.145192,
+              0.168077
+            ],
+            "attack_roi": [
+              4.07866,
+              4.193473
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "detector_sensitivity",
+          "value": 0.5,
+          "metrics": {
+            "attacker_reward_share": 0.236525,
+            "capture_ratio": 0.582216,
+            "detection_rate": 0.2775,
+            "attack_roi": 3.548561
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.232354,
+              0.240077
+            ],
+            "capture_ratio": [
+              0.572864,
+              0.591302
+            ],
+            "detection_rate": [
+              0.264423,
+              0.290577
+            ],
+            "attack_roi": [
+              3.474833,
+              3.617488
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "detector_sensitivity",
+          "value": 0.7,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "detector_sensitivity",
+          "value": 1.0,
+          "metrics": {
+            "attacker_reward_share": 0.149484,
+            "capture_ratio": 0.367961,
+            "detection_rate": 0.560769,
+            "attack_roi": 1.874696
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.143493,
+              0.155592
+            ],
+            "capture_ratio": [
+              0.354251,
+              0.382403
+            ],
+            "detection_rate": [
+              0.539808,
+              0.5825
+            ],
+            "attack_roi": [
+              1.767471,
+              1.991904
+            ]
+          },
+          "gate_balanced_passed": true,
+          "gate_failed": 0,
+          "ci_scope": "round-to-round"
+        }
+      ]
+    },
+    {
+      "parameter": "attacker_share",
+      "description": "Scale all attacker counts by this factor while keeping miner count fixed.",
+      "points": [
+        {
+          "parameter": "attacker_share",
+          "value": 0.5,
+          "metrics": {
+            "attacker_reward_share": 0.087329,
+            "capture_ratio": 0.429928,
+            "detection_rate": 0.401154,
+            "attack_roi": 2.358809
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.084131,
+              0.090616
+            ],
+            "capture_ratio": [
+              0.414933,
+              0.446516
+            ],
+            "detection_rate": [
+              0.380385,
+              0.421538
+            ],
+            "attack_roi": [
+              2.228691,
+              2.484635
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 2,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "attacker_share",
+          "value": 1.0,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "attacker_share",
+          "value": 1.5,
+          "metrics": {
+            "attacker_reward_share": 0.381912,
+            "capture_ratio": 0.626728,
+            "detection_rate": 0.391154,
+            "attack_roi": 3.896311
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.375726,
+              0.388351
+            ],
+            "capture_ratio": [
+              0.617198,
+              0.636679
+            ],
+            "detection_rate": [
+              0.375128,
+              0.407564
+            ],
+            "attack_roi": [
+              3.822944,
+              3.983906
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "attacker_share",
+          "value": 2.0,
+          "metrics": {
+            "attacker_reward_share": 0.621507,
+            "capture_ratio": 0.764932,
+            "detection_rate": 0.387404,
+            "attack_roi": 4.97603
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.616246,
+              0.626857
+            ],
+            "capture_ratio": [
+              0.758148,
+              0.771217
+            ],
+            "detection_rate": [
+              0.370962,
+              0.402788
+            ],
+            "attack_roi": [
+              4.921003,
+              5.026464
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        }
+      ]
+    },
+    {
+      "parameter": "colluder_validator_fraction",
+      "description": "Share of validators that boost their aligned colluder miners.",
+      "applicable": false,
+      "points": [
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.0,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.1,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.15,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.2,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.3,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        },
+        {
+          "parameter": "colluder_validator_fraction",
+          "value": 0.4,
+          "metrics": {
+            "attacker_reward_share": 0.204627,
+            "capture_ratio": 0.503697,
+            "detection_rate": 0.391538,
+            "attack_roi": 2.935131
+          },
+          "ci95": {
+            "attacker_reward_share": [
+              0.199291,
+              0.209583
+            ],
+            "capture_ratio": [
+              0.489922,
+              0.51522
+            ],
+            "detection_rate": [
+              0.373077,
+              0.408269
+            ],
+            "attack_roi": [
+              2.829768,
+              3.030424
+            ]
+          },
+          "gate_balanced_passed": false,
+          "gate_failed": 3,
+          "ci_scope": "round-to-round"
+        }
+      ]
+    }
+  ]
+}

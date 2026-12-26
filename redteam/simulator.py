@@ -14,33 +14,69 @@ from .scoring import compute_rewards, compute_round_metrics, score_round, update
 
 def _per_attack_stats(
     miners: list,
-    gross_rewards: list[float],
-    rounds: list[RoundMetrics],
+    last_gross: list[float],
+    final_metrics: RoundMetrics,
+    total_rounds: int,
     role_mean_detection: dict[str, float],
+    role_reward_sums: dict[str, float],
+    attacker_reward_sum: float,
 ) -> dict[str, dict[str, float]]:
     attackers = [m for m in miners if m.is_attacker]
     if not attackers:
         return {}
-    total_attacker_reward = sum(gross_rewards[m.uid] for m in attackers)
-    final = rounds[-1]
+    total_final_attacker_reward = sum(last_gross[m.uid] for m in attackers)
+    rounds_count = max(1, total_rounds)
     stats: dict[str, dict[str, float]] = {}
     for role in sorted({m.role for m in attackers}):
         role_miners = [m for m in attackers if m.role == role]
-        role_reward = sum(gross_rewards[m.uid] for m in role_miners)
+        role_final_reward = sum(last_gross[m.uid] for m in role_miners)
+        role_reward_sum = role_reward_sums.get(role, 0.0)
         final_detection = sum(1 for m in role_miners if m.detected) / len(role_miners)
         stats[role] = {
             "uids": float(len(role_miners)),
             "uid_share_of_attackers": len(role_miners) / len(attackers),
-            "final_reward_share_of_attackers": (
-                role_reward / total_attacker_reward if total_attacker_reward > 0 else 0.0
+            "mean_reward_share_of_attackers": (
+                role_reward_sum / attacker_reward_sum if attacker_reward_sum > 0 else 0.0
             ),
-            "final_reward_share_of_subnet": role_reward,
-            "final_detection_rate": final_detection,
+            "mean_reward_share_of_subnet": role_reward_sum / rounds_count,
             "mean_detection_rate": role_mean_detection.get(role, final_detection),
-            "final_attacker_share": final.attacker_reward_share,
-            "final_attack_roi": final.attack_roi,
+            "final_reward_share_of_attackers": (
+                role_final_reward / total_final_attacker_reward
+                if total_final_attacker_reward > 0
+                else 0.0
+            ),
+            "final_reward_share_of_subnet": role_final_reward,
+            "final_detection_rate": final_detection,
+            "final_attacker_share": final_metrics.attacker_reward_share,
+            "final_attack_roi": final_metrics.attack_roi,
+            "seed_count": 1,
         }
     return stats
+
+
+def _aggregate_per_attack(runs: list) -> dict[str, dict[str, float]]:
+    """Average each per-role field across seeds instead of taking seed 0."""
+    roles = sorted({role for run in runs for role in run.per_attack})
+    merged: dict[str, dict[str, float]] = {}
+    for role in roles:
+        entries = [run.per_attack[role] for run in runs if role in run.per_attack]
+        if not entries:
+            continue
+        keys = sorted({key for entry in entries for key in entry})
+        block: dict[str, float] = {}
+        for key in keys:
+            values = [
+                float(entry[key])
+                for entry in entries
+                if key in entry
+                and isinstance(entry[key], (int, float))
+                and not isinstance(entry[key], bool)
+            ]
+            if values:
+                block[key] = sum(values) / len(values)
+        block["seed_count"] = float(len(entries))
+        merged[role] = block
+    return merged
 
 
 def _run_single(
@@ -55,13 +91,18 @@ def _run_single(
 
     role_counts: dict[str, int] = {}
     role_detection_sums: dict[str, int] = {}
+    role_reward_sums: dict[str, float] = {}
+    role_uids: dict[str, list[int]] = {}
     for miner in miners:
         if miner.is_attacker:
             role_counts[miner.role] = role_counts.get(miner.role, 0) + 1
             role_detection_sums[miner.role] = 0
+            role_reward_sums[miner.role] = 0.0
+            role_uids.setdefault(miner.role, []).append(miner.uid)
 
     result_rounds: list[RoundMetrics] = []
     last_gross: list[float] = []
+    attacker_reward_sum = 0.0
 
     for round_index in range(total_rounds):
         update_detection(miners, config, rng, round_index)
@@ -75,6 +116,11 @@ def _run_single(
         deviation = consensus_deviation(score_matrix, consensus, validator_stakes)
         gross_rewards, attack_roi = compute_rewards(
             consensus, miners, config, horizon_rounds=total_rounds
+        )
+        for role, uids in role_uids.items():
+            role_reward_sums[role] += sum(gross_rewards[uid] for uid in uids)
+        attacker_reward_sum += sum(
+            gross_rewards[miner.uid] for miner in miners if miner.is_attacker
         )
         metrics = compute_round_metrics(
             round_index=round_index,
@@ -118,7 +164,15 @@ def _run_single(
         config=config_dict,
         summary=summary,
         rounds=result_rounds,
-        per_attack=_per_attack_stats(miners, last_gross, result_rounds, role_mean_detection),
+        per_attack=_per_attack_stats(
+            miners,
+            last_gross,
+            result_rounds[-1],
+            total_rounds,
+            role_mean_detection,
+            role_reward_sums,
+            attacker_reward_sum,
+        ),
         miners=[m.to_dict() for m in miners],
         validators=[v.to_dict() for v in validators],
     )
@@ -133,7 +187,8 @@ def run_simulation(
     """Run a deterministic local simulation and return structured results.
 
     ``seeds=1`` reports round-to-round bootstrap CIs from one run. ``seeds=N``
-    runs seeds ``base_seed, base_seed+1, ...`` and reports cross-seed spread;
+    runs seeds ``base_seed, base_seed+1, ...`` and reports cross-seed spread.
+    Per-attack reward shares and detection rates are averaged across all seeds;
     the round chart and per-miner tables come from the first seed.
     """
     config.validate()
@@ -186,7 +241,7 @@ def run_simulation(
         config=config_dict,
         summary=summary,
         rounds=representative.rounds,
-        per_attack=representative.per_attack,
+        per_attack=_aggregate_per_attack(runs),
         miners=representative.miners,
         validators=representative.validators,
         seed_summaries=seed_summaries,

@@ -1,6 +1,6 @@
 """Subnet Red Team Kit: adversarial testing for Bittensor-style subnet incentives."""
 
-__version__ = "0.3.3"
+__version__ = "0.4.0"
 
 from .config import ALL_ATTACK_TYPES, MINER_ATTACK_TYPES, VALIDATOR_ATTACK_TYPES, ConfigError, SubnetConfig, load_config
 from .models import Miner, RoundMetrics, SimulationResult, Validator

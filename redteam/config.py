@@ -23,6 +23,7 @@ MINER_ATTACK_TYPES = ("lazy", "plagiarist", "sybil", "colluder", "spammer")
 VALIDATOR_ATTACK_TYPES = ("weight_copier",)
 ALL_ATTACK_TYPES = MINER_ATTACK_TYPES + VALIDATOR_ATTACK_TYPES
 CONSENSUS_MODES = ("weighted_median", "mean")
+PAYOUT_MODES = ("proportional", "winner_take_all")
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,9 @@ class SubnetConfig:
     detector_sensitivity: float = 0.7
     registration_cost: float = 0.002
     miner_stake_weight: float = 0.0
+    payout: str = "proportional"
+    winner_margin: float = 0.10
+    honest_false_positive_rate: float | None = None
     miner_stakes: tuple[float, ...] = field(default_factory=tuple)
     validator_stakes: tuple[float, ...] = field(default_factory=tuple)
     stake_source: str = ""
@@ -91,8 +95,8 @@ class SubnetConfig:
             raise ConfigError("rounds must be >= 1")
         if self.num_miners < 2:
             raise ConfigError("num_miners must be >= 2")
-        if self.num_validators < 3:
-            raise ConfigError("num_validators must be >= 3")
+        if self.num_validators < 1:
+            raise ConfigError("num_validators must be >= 1")
         if not 0 <= self.colluder_validator_fraction <= 1:
             raise ConfigError("colluder_validator_fraction must be between 0 and 1")
         if not 0 <= self.weight_copier_fraction <= 1:
@@ -119,6 +123,16 @@ class SubnetConfig:
             raise ConfigError("registration_cost must be >= 0")
         if not 0 <= self.miner_stake_weight <= 1:
             raise ConfigError("miner_stake_weight must be between 0 and 1")
+        if self.payout not in PAYOUT_MODES:
+            raise ConfigError(f"payout must be one of {PAYOUT_MODES}")
+        if not math.isfinite(self.winner_margin) or self.winner_margin < 0:
+            raise ConfigError("winner_margin must be a finite number >= 0")
+        if self.honest_false_positive_rate is not None:
+            if (
+                not math.isfinite(self.honest_false_positive_rate)
+                or not 0 <= self.honest_false_positive_rate <= 1
+            ):
+                raise ConfigError("honest_false_positive_rate must be between 0 and 1")
         if self.miner_stakes:
             if len(self.miner_stakes) != self.num_miners:
                 raise ConfigError(
@@ -196,6 +210,9 @@ class SubnetConfig:
             "detector_sensitivity": self.detector_sensitivity,
             "registration_cost": self.registration_cost,
             "miner_stake_weight": self.miner_stake_weight,
+            "payout": self.payout,
+            "winner_margin": self.winner_margin,
+            "honest_false_positive_rate": self.honest_false_positive_rate,
             "stake_source": self.stake_source,
             "stake_assignment": self.stake_assignment,
             "consensus": self.consensus,
@@ -228,7 +245,7 @@ class SubnetConfig:
 
 def _as_float(raw: dict[str, Any], key: str, default: float) -> float:
     value = raw.get(key, default)
-    if not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError(f"{key} must be a number")
     return float(value)
 
@@ -305,6 +322,12 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
     num_validators = _as_int(
         raw, "num_validators", len(validator_stakes) if validator_stakes else 16
     )
+    honest_fp_raw = raw.get("honest_false_positive_rate")
+    if honest_fp_raw is not None and (
+        isinstance(honest_fp_raw, bool)
+        or not isinstance(honest_fp_raw, (int, float))
+    ):
+        raise ConfigError("honest_false_positive_rate must be a number or null")
 
     config = SubnetConfig(
         name=str(raw.get("name", "demo-subnet")),
@@ -323,6 +346,11 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         detector_sensitivity=_as_float(raw, "detector_sensitivity", 0.7),
         registration_cost=_as_float(raw, "registration_cost", 0.002),
         miner_stake_weight=_as_float(raw, "miner_stake_weight", 0.0),
+        payout=str(raw.get("payout", "proportional")),
+        winner_margin=_as_float(raw, "winner_margin", 0.10),
+        honest_false_positive_rate=(
+            float(honest_fp_raw) if honest_fp_raw is not None else None
+        ),
         miner_stakes=tuple(miner_stakes),
         validator_stakes=tuple(validator_stakes),
         stake_source=str(raw.get("stake_source", "")),
@@ -373,6 +401,14 @@ registration_cost = 0.002
 # 0.0 = stake-neutral miner payouts (matches chain behavior for zero-stake paid miners).
 # Nonzero values are an explicit opt-in stake-weighting experiment.
 miner_stake_weight = 0.0
+# "proportional" (default) or "winner_take_all". Winner-take-all pays the top
+# consensus UID only; exact ties go to the lower UID, and a runner-up within
+# winner_margin (relative) makes the round pay nobody.
+payout = "proportional"
+winner_margin = 0.10
+# Optional explicit honest false-positive rate. When omitted, the model uses
+# detector_sensitivity * 0.01.
+# honest_false_positive_rate = 0.005
 consensus = "weighted_median"
 collusion_boost = 0.25
 

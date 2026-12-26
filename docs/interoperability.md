@@ -86,13 +86,14 @@ scoring code.
 
 Real [Incentive CI](https://github.com/swiftbotlabs/incentive-ci) run output can
 be consumed directly, without hand-editing into the override shapes above.
-Two input envelopes are accepted:
+Current Incentive CI 0.4.5 emits one row per strategy with `case`, `hotkeys`,
+`share`, and `per_hotkey` (older exports used one row per hotkey with `role`
+and `hotkey`; both are accepted). Two envelopes are accepted:
 
 ```json
 [
-  {"strategy": "honest", "role": "field", "hotkey": "5...", "per_hotkey": 1.0},
-  {"strategy": "copier", "role": "attacker", "hotkey": "5...", "per_hotkey": 0.625},
-  {"strategy": "copier", "role": "attacker", "hotkey": "5...", "per_hotkey": 0.625}
+  {"strategy": "field", "case": "baseline", "hotkeys": 1, "share": 1.0, "per_hotkey": 1.0},
+  {"strategy": "copier", "case": "baseline", "hotkeys": 1, "share": 0.625, "per_hotkey": 0.625}
 ]
 ```
 
@@ -104,7 +105,8 @@ Convert explicitly:
 
 ```bash
 python3 -m redteam convert-incentive-ci \
-  --input sn13-run.json --out measured.json
+  --input sn13-run.json --out measured.json \
+  --sybil-count 8
 ```
 
 Or pass a raw Incentive CI file directly to `calibrate`; the loader detects it
@@ -124,19 +126,29 @@ Conversion rules:
   reward;
 - the highest ratio across cases is used as the case-conservative
   `quality_multiplier` for the mapped attack;
-- default strategy map: `copier -> plagiarist`, `splitter -> sybil`;
+- for `sybil`, when the target sybil hotkey count is known, the ratio is scaled
+  by `hotkeys / target_count`, so one operator spread over several hotkeys is
+  not credited as several miners. Example on `sn13`: `0.5 * 2 / 8 = 0.125`.
+  `calibrate --measured` passes the sybil count from the config automatically;
+  `convert-incentive-ci --sybil-count N` sets it explicitly. Without a count the
+  legacy unscaled ratio is retained for compatibility;
+- default strategy map: `copier -> plagiarist`, `splitter -> sybil` (sybil case
+  selection uses the highest **total** ratio);
 - duplicate identical `honest`/`field` rows are skipped idempotently; duplicate
   rows with conflicting values raise an error;
 - unmapped strategies (for example `inflater`) are listed in
-  `unmapped_strategies`; they are not forced onto an SRTK archetype. Add
-  `--map STRATEGY=ATTACK` to extend or override the map;
+  `unmapped_strategies` and detailed in `unmapped_details` with the highest
+  ratio, its `case`, and `hotkeys`; they are not forced onto an SRTK archetype.
+  Add `--map STRATEGY=ATTACK` to extend or override the map;
 - unknown target attack names or bad map syntax fail with a usage error.
 
 The adapter maps payouts, not behavior: Incentive CI strategies and SRTK's five
 attack archetypes are not one-to-one, so a mapping is an analyst decision that
 must be stated when reporting results. The real `sn13` fixture
 (`tests/fixtures/incentive_ci_sn13.json`) yields `plagiarist` quality multiplier
-`0.625027295` and `sybil` `0.5`, and lists `inflater` as unmapped.
+`0.625027295` and `sybil` `0.125` when calibrated into a config with 8 sybil
+hotkeys (`0.5` when no count is supplied), and lists `inflater` as unmapped with
+its highest ratio and case.
 
 ### 3. GitHub Action
 
@@ -225,12 +237,13 @@ shapes returned by SDK objects after serialization.
 - the default attack mix: 5% lazy, 3% plagiarist, 6% Sybil, 3% colluder, 3%
   spammer, rounded to at least one UID each.
 
-By default, calibration only counts non-permit UIDs with `stake > 0` as miners
-and requires at least 2 miners and at least 3 nonzero-stake permit validators.
+By default, calibration counts non-permit UIDs with `stake > 0` as miners
+and requires at least 2 miners and at least 1 nonzero-stake permit validator.
 For testnet subnets where registered non-permit UIDs carry zero on-chain stake,
 pass `calibrate --include-zero-stake-miners` (with optional `--zero-stake-floor`)
-to include them explicitly; provenance is written to `stake_source` and the
-3-validator floor is never relaxed. See
+to include them explicitly; provenance is written to `stake_source`. The
+validator floor is one so single-validator subnets (for example Assay, testnet
+netuid 743) can be modeled as they are. See
 [`case-study-testnet.md`](case-study-testnet.md) for live testnet evidence and
 limits (including why `attack_roi` is relative to `registration_cost`).
 
@@ -259,8 +272,11 @@ config therefore uses the v0.3.3 default `0.0` (stake-neutral). Add
   `seed_min` / `seed_max` / `seed_std`;
 - `rounds`: per-round metrics, each with `nobody_paid`;
 - `seed_summaries` (multi-seed only): one entry per seed with per-seed means;
-- `per_attack`: `mean_detection_rate` over all rounds plus the last-round
-  `final_reward_share_of_subnet`, `final_detection_rate`, and related fields;
+- `per_attack`: `uids`, `uid_share_of_attackers`, `mean_reward_share_of_attackers`,
+  `mean_reward_share_of_subnet`, `mean_detection_rate` (means over all rounds
+  and all seeds), `seed_count`, plus backward-compatible representative-seed
+  final-round fields (`final_reward_share_of_subnet`, `final_detection_rate`,
+  `final_attack_roi`, etc.);
 - `miners`, `validators`: the generated population, including each miner's
   `detectability`, `quality_multiplier`, and `final_reward`;
 - `payout_status` in `summary`: `"paid"` or `"nobody paid"`, with

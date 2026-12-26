@@ -1,0 +1,56 @@
+{
+  "name": "subnet-4-block-8729569",
+  "seed": 42,
+  "rounds": 200,
+  "num_miners": 3,
+  "num_validators": 16,
+  "tempo": 99,
+  "immunity_rounds": 10,
+  "colluder_validator_fraction": 0.15,
+  "weight_copier_fraction": 0.15,
+  "stake_alpha": 1.6,
+  "quality_mean": 0.65,
+  "quality_std": 0.12,
+  "validator_noise": 0.05,
+  "detector_sensitivity": 0.7,
+  "registration_cost": 0.002,
+  "stake_source": "bittensor-sdk 11.3.17 / test | netuid=4 | block=8729569",
+  "stake_assignment": "shuffle",
+  "consensus": "weighted_median",
+  "collusion_boost": 0.25,
+  "miner_stakes": [
+    1e-09,
+    2e-09,
+    1e-09
+  ],
+  "validator_stakes": [
+    116178.267210344,
+    64160.97962403,
+    6158.460381215,
+    197584.876593259,
+    71845.627268967,
+    1013330.816073739,
+    25556.5221752,
+    17084.271696606,
+    1184.199133251,
+    2953.501019865,
+    91129.801696557,
+    14056.07632918,
+    12252.254699812,
+    71047.62625149,
+    15570.393073048,
+    4792.272013872
+  ],
+  "attacks": [
+    {
+      "type": "lazy",
+      "count": 1,
+      "strength": 0.6
+    },
+    {
+      "type": "plagiarist",
+      "count": 1,
+      "strength": 0.8
+    }
+  ]
+}

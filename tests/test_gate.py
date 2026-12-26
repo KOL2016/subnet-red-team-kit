@@ -9,10 +9,18 @@ from pathlib import Path
 
 
 class GateTests(unittest.TestCase):
-    def _run(self, summary: dict, *extra: str) -> subprocess.CompletedProcess:
+    def _run(
+        self,
+        summary: dict,
+        *extra: str,
+        config: dict | None = None,
+    ) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "result.json"
-            path.write_text(json.dumps({"summary": summary}), encoding="utf-8")
+            payload = {"summary": summary}
+            if config is not None:
+                payload["config"] = config
+            path.write_text(json.dumps(payload), encoding="utf-8")
             script = Path(__file__).resolve().parents[1] / "scripts" / "check_gate.py"
             return subprocess.run(
                 [sys.executable, str(script), str(path), *extra],
@@ -118,6 +126,72 @@ class GateTests(unittest.TestCase):
         )
         self.assertTrue(detection["skipped"])
         self.assertTrue(detection["passed"])
+
+    def test_zero_attacker_reward_share_skips_detection_check(self) -> None:
+        summary = self._summary(
+            attacker_share=0.0,
+            capture=0.0,
+            detection=0.0,
+            roi=-1.0,
+        )
+        summary["attacker_count"] = 3
+        proc = self._run(summary, "--preset", "strict", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["passed"])
+        self.assertEqual(payload["failed"], 0)
+        detection = next(
+            check for check in payload["checks"] if check["metric"] == "detection_rate"
+        )
+        self.assertTrue(detection["skipped"])
+        self.assertIn("zero reward share", detection["reason"])
+
+    def test_zero_registration_cost_skips_roi_check(self) -> None:
+        summary = self._summary(
+            attacker_share=0.05,
+            capture=0.5,
+            detection=0.9,
+            roi=999.0,
+        )
+        summary["attacker_count"] = 3
+        proc = self._run(
+            summary,
+            "--preset",
+            "strict",
+            "--json",
+            config={"registration_cost": 0.0},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertTrue(payload["passed"])
+        roi_check = next(
+            check for check in payload["checks"] if check["metric"] == "attack_roi"
+        )
+        self.assertTrue(roi_check["skipped"])
+        self.assertIn("registration_cost is zero", roi_check["reason"])
+
+    def test_positive_registration_cost_still_checks_roi(self) -> None:
+        summary = self._summary(
+            attacker_share=0.05,
+            capture=0.5,
+            detection=0.9,
+            roi=5.0,
+        )
+        summary["attacker_count"] = 3
+        proc = self._run(
+            summary,
+            "--preset",
+            "strict",
+            "--json",
+            config={"registration_cost": 0.002},
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        payload = json.loads(proc.stdout)
+        roi_check = next(
+            check for check in payload["checks"] if check["metric"] == "attack_roi"
+        )
+        self.assertFalse(roi_check["skipped"])
+        self.assertFalse(roi_check["passed"])
 
     def test_list_presets(self) -> None:
         script = Path(__file__).resolve().parents[1] / "scripts" / "check_gate.py"
