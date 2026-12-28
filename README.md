@@ -27,7 +27,16 @@ Most subnet teams discover that their incentive design is gameable after launch:
 
 Subnet Red Team Kit turns those failure modes into a repeatable local test. You describe a subnet population, choose attacker archetypes, run a deterministic simulation, and get a report plus a pass/fail threshold that can run in CI. It needs **no wallet, no testnet TAO, no WSL2, and no live chain connection** for the core workflow.
 
-> **Current version: 0.4.2 (2026-12-27).** Follow-up to ClearNet's v0.4.1 retest: `tempo` must be a positive integer, and `gini()` rejects non-finite or negative inputs. v0.4.1 was the validation-hardening patch from ClearNet's reciprocal audit ([Issues #5–#8](https://github.com/KOL2016/subnet-red-team-kit/issues/5)); v0.4.0 was the feature release from the second round of external trials ([Issue #1](https://github.com/KOL2016/subnet-red-team-kit/issues/1), [Issue #3](https://github.com/KOL2016/subnet-red-team-kit/issues/3), [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4)). The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+> **Current version: 0.5.0 (2026-12-28).** Model-semantics release: closes the remaining gaps from [Issue #2](https://github.com/KOL2016/subnet-red-team-kit/issues/2) and the paid-once rule from [Issue #4](https://github.com/KOL2016/subnet-red-team-kit/issues/4), and adds the cross-coldkey duplicate-submission scenario requested by DREAM (AXIOM v2.3). Earlier releases: v0.4.2 (tempo/gini validation), v0.4.1 (validation hardening from ClearNet's audit, [Issues #5–#8](https://github.com/KOL2016/subnet-red-team-kit/issues/5)), v0.4.0 (second round of external trials: Issue #1, #3, #4). The model remains a transparent approximation, not a bit-exact replica of mainnet consensus.
+>
+> **What is new in v0.5.0**
+> - **Copy-best plagiarist:** a plagiarist copies the best honest miner's quality and submission fingerprint (Issue #2 #4); every miner carries a `coldkey` and `submission` fingerprint.
+> - **Immunity is metadata only:** `immunity_rounds` no longer gates detection (Issue #2 #5).
+> - **`strength` is attack power:** it scales the quality multiplier from 0.5× to 1.0×; detection is `detector_sensitivity × detectability` (Issue #2 #6).
+> - **Multi-round attacker state machine:** optional `entry_round`, inclusive `exit_round`, and `pause_after_detection` per attack block (Issue #2 "attacks with a memory").
+> - **Per-flaw paid-once payout:** `payout = "per_flaw_once"` with `flaw_pool` and `flaw_discovery_rate`; rounds without a new flaw burn their share (Issue #4).
+> - **Content-addressed duplicate-submission cap:** `submission_cap = "content_addressed"` caps one submission's equivalence class at one share, assigned to its lowest-UID canonical member; scenario in [`docs/cross-coldkey.md`](docs/cross-coldkey.md).
+> - **Tests:** 138 offline tests (21 new regression tests). The demo numbers below are regenerated under v0.5.0 semantics.
 >
 > **What is new in v0.4.2**
 > - **`tempo` validation:** `tempo` must be a positive integer; negative, zero, fractional, and bool values raise `ConfigError`.
@@ -115,7 +124,7 @@ Run the tests:
 python3 -m unittest discover -s tests -v
 ```
 
-The suite currently has **102 tests**, all runnable offline: config validation, candidate payout modes, consensus row normalization and all-zero handling, miner-stake accounting and the stake-neutral default, negative ROI and one-time registration cost, per-attack measured overrides and all-round/multi-seed means, Incentive CI fixture conversion (plain list and schema-wrapped, splitter hotkey scaling), multi-seed uncertainty, sensitivity sweep, gate presets and skip boundaries, interaction matrix, report self-containment and content, CLI output, single-validator snapshot calibration, plus mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes, `emission` summary fields, and opt-in zero-stake miner calibration.
+The suite currently has **138 tests**, all runnable offline: config validation, the v0.5.0 model semantics (copy-best plagiarist, metadata-only immunity, strength as attack power, multi-round attacker state machine, per-flaw paid-once payout and burn, content-addressed duplicate-submission cap, cross-coldkey scenario), candidate payout modes, consensus row normalization and all-zero handling, miner-stake accounting and the stake-neutral default, negative ROI and one-time registration cost, per-attack measured overrides and all-round/multi-seed means, Incentive CI fixture conversion (plain list and schema-wrapped, splitter hotkey scaling), multi-seed uncertainty, sensitivity sweep, gate presets and skip boundaries, interaction matrix, report self-containment and content, CLI output, single-validator snapshot calibration, plus mocked SDK bridge tests for root (`netuid = 0`) TAO balances, error exit codes, `emission` summary fields, and opt-in zero-stake miner calibration.
 
 ### Real snapshot path (optional)
 
@@ -163,7 +172,7 @@ See [`docs/interoperability.md`](docs/interoperability.md) for the snapshot sche
 
 The report includes a gate verdict, a payout banner when nobody is paid, a "what stands out" panel, the top attacker UIDs by reward, the per-role breakdown with mean detection rate over all rounds, per-attack parameter overrides, and the policy preset table.
 
-Example output from the demo config (v0.4.0, seed 42, 200 rounds, default `miner_stake_weight = 0.0`):
+Example output from the demo config (v0.5.0, seed 42, 200 rounds, default `miner_stake_weight = 0.0`):
 
 ```text
 Subnet: demo-subnet-a
@@ -171,20 +180,20 @@ Rounds: 200   Miners: 64   Validators: 16   Seeds: 1
 Attackers: 26   Honest: 38
 Uncertainty: round-to-round bootstrap (800 resamples, single seed)
 ----------------------------------------------------------------
-attacker_reward_share      0.2046   95% round CI [0.1993, 0.2096]
-honest_reward_share        0.7954   95% round CI [0.7898, 0.8002]
-capture_ratio              0.5037   95% round CI [0.4899, 0.5152]
-gini                       0.2997   95% round CI [0.2935, 0.3049]
-detection_rate             0.3915   95% round CI [0.3731, 0.4083]
-false_positive_rate        0.0078   95% round CI [0.0058, 0.0096]
-attack_roi                 2.9351   95% round CI [2.8298, 3.0304]
+attacker_reward_share      0.1719   95% round CI [0.1671, 0.1767]
+honest_reward_share        0.8281   95% round CI [0.8234, 0.8325]
+capture_ratio              0.4233   95% round CI [0.4122, 0.4343]
+gini                       0.3447   95% round CI [0.3406, 0.3486]
+detection_rate             0.4746   95% round CI [0.4606, 0.4875]
+false_positive_rate        0.0072   95% round CI [0.0055, 0.0092]
+attack_roi                 2.3067   95% round CI [2.2129, 2.3940]
 ----------------------------------------------------------------
-lazy           uids=  8 reward_share=5.28% detected=31.06% (mean over all rounds)
-plagiarist     uids=  6 reward_share=6.30% detected=49.42% (mean over all rounds)
-sybil          uids= 12 reward_share=8.88% detected=39.42% (mean over all rounds)
+lazy           uids=  8 reward_share=4.02% detected=37.88% (mean over all rounds)
+plagiarist     uids=  6 reward_share=6.72% detected=57.92% (mean over all rounds)
+sybil          uids= 12 reward_share=6.46% detected=48.62% (mean over all rounds)
 ```
 
-The demo passes the `permissive` preset (all four checks) and fails `balanced` and `strict` (3 of 4 checks: attacker share, detection, ROI). With `--seeds 20` the demo gives attacker reward share `20.07%`, 95% cross-seed range `[18.89%, 21.42%]`; the single-seed round CI is narrower than the seed-to-seed range, so use `--seeds 20` when comparing designs. The former v0.3.1 `miner_stake_weight = 1.0` result (`45.19%` share, ROI `7.690x`) is an explicit ablation and is not the default.
+The demo passes the `permissive` preset (all four checks); under `balanced` it now fails only attack ROI (`17.19%` share, `0.423` capture, `47.46%` detection pass; ROI `2.307` > `2.00`), and under `strict` it fails 3 of 4 checks (share, detection, ROI). With `--seeds 20` the v0.5.0 demo gives attacker reward share `16.81%`, 95% cross-seed range `[15.62%, 17.78%]`; the single-seed round CI is narrower than the seed-to-seed range, so use `--seeds 20` when comparing designs. The v0.4.x-model numbers (`20.46%` single seed, `20.07%` over 20 seeds) and the v0.3.1 `miner_stake_weight = 1.0` ablation (`45.19%` share, ROI `7.690x`) are kept in `docs/reports/v040-*` and are not comparable across the v0.5.0 semantics change.
 
 ## Report preview
 
@@ -199,13 +208,13 @@ The demo passes the `permissive` preset (all four checks) and fails `balanced` a
 | Attack | Actor | What it models | Main lever |
 |---|---|---|---|
 | `lazy` | Miner | Low-effort output with reduced quality | `strength`, `detector_sensitivity` |
-| `plagiarist` | Miner | Copies a high-quality output; near-honest score | Detection difficulty |
+| `plagiarist` | Miner | Copies the best honest miner's quality and submission fingerprint (0.98× base multiplier); near-honest score | `quality_multiplier`, `submission_cap` |
 | `sybil` | Miner | Many low-stake identities splitting one operator's stake | `registration_cost` |
 | `colluder` | Miner + validator | Ring votes for its own members and penalizes outsiders | `collusion_boost`, group size |
 | `spammer` | Miner | High-volume low-quality submissions | Quality multiplier |
 | `weight_copier` | Validator | Copies an honest validator's weights instead of evaluating | `weight_copier_fraction` |
 
-Each attack archetype ships with default `quality_multiplier` and `detectability`, and either can be overridden per attack block in TOML/JSON. `strength` only scales detection probability (`detector_sensitivity × detectability × (0.5 + 0.5 × strength)`); it does not change quality.
+Each attack archetype ships with default `quality_multiplier` and `detectability`, and either can be overridden per attack block in TOML/JSON. Since v0.5.0, `strength` is attack power on quality: attack quality is `base × quality_multiplier × (0.5 + 0.5 × strength)`, and detection probability is `detector_sensitivity × detectability` (no longer multiplied by strength).
 
 Attack types are intentionally small and composable. The goal is not to enumerate every possible exploit; it is to make the common economic failure modes measurable.
 
@@ -221,14 +230,14 @@ python3 scripts/run_interactions.py \
   --out reports/interactions
 ```
 
-It writes `interactions.json` and `interactions.md`. Under the v0.4.0 stake-neutral default, the demo matrix finds:
+It writes `interactions.json` and `interactions.md`. Under the v0.5.0 semantics (stake-neutral default), the demo matrix finds:
 
 | Pair | Expected per attacker | Combined per attacker | Delta | Verdict |
 |---|---:|---:|---:|---|
-| Sybil + colluder | 0.0079 | 0.0082 | +0.0313 pp | super-additive (weak) |
-| Plagiarist + spammer | 0.0064 | 0.0063 | -0.0101 pp | additive (weak) |
+| Sybil + colluder | 0.0058 | 0.0058 | -0.0003 pp | additive (weak) |
+| Plagiarist + spammer | 0.0056 | 0.0055 | -0.0020 pp | additive (weak) |
 
-Both effects are under the 10% relative threshold; the v0.3.1 stake-weighted super-additive readings (`+1.8136 pp` and `+1.2375 pp`) belong to the `miner_stake_weight = 1.0` ablation. These are model results, not chain measurements; see [`docs/interactions.md`](docs/interactions.md) for the scenario table and method.
+Both effects are under the 10% relative threshold. The v0.4.x-model readings (`+0.0313 pp` super-additive, `-0.0101 pp`) and the v0.3.1 `miner_stake_weight = 1.0` ablation readings (`+1.8136 pp` and `+1.2375 pp`) belong to earlier model versions and remain in `reports/v033-interactions`. These are model results, not chain measurements; see [`docs/interactions.md`](docs/interactions.md) for the scenario table and method.
 
 ---
 
@@ -243,7 +252,7 @@ rounds = 200
 num_miners = 64
 num_validators = 16
 tempo = 360                    # snapshot metadata only; does not change round-based results
-immunity_rounds = 10           # suppresses detection in early rounds (not chain-identical; see docs/model-boundaries.md)
+immunity_rounds = 10           # provenance metadata only since v0.5.0 (no deregistration in the model; see docs/model-boundaries.md)
 
 colluder_validator_fraction = 0.15
 weight_copier_fraction = 0.15
@@ -256,8 +265,11 @@ detector_sensitivity = 0.70
 registration_cost = 0.002      # one-time abstract reward units per attacking UID
 miner_stake_weight = 0.0       # 0.0 = stake-neutral (default); 1.0 = explicit miner-stake overlay ablation
 consensus = "weighted_median"  # or "mean"
-payout = "proportional"        # or "winner_take_all"
+payout = "proportional"        # "proportional", "winner_take_all", or "per_flaw_once"
 winner_margin = 0.10           # winner_take_all: burn round if leader margin over runner-up <= this
+submission_cap = "off"         # "content_addressed" caps identical submissions at one share
+flaw_pool = 8                  # per_flaw_once: unique flaws in the reward rule
+flaw_discovery_rate = 0.25     # per_flaw_once: per-round chance a new flaw is surfaced
 honest_false_positive_rate = 0.01  # optional; omit for detector_sensitivity * 0.01
 collusion_boost = 0.25
 
@@ -268,6 +280,10 @@ strength = 0.70
 # optional measured overrides:
 # quality_multiplier = 0.55
 # detectability = 0.40
+# optional multi-round state machine:
+# entry_round = 30
+# exit_round = 150
+# pause_after_detection = 5
 ```
 
 All fields are validated before a run. Invalid attack names, counts that leave no honest miner, impossible validator fractions, out-of-range probabilities, invalid measured overrides, and `miner_stake_weight` outside `[0, 1]` fail fast with a clear error.
@@ -342,11 +358,11 @@ Uncertainty is explicit. `--seeds 1` reports a **round-to-round bootstrap** over
 
 ## How the model works
 
-1. **Population.** Honest miners get quality drawn from a normal distribution. Attackers get role-specific quality multipliers and detectabilities (defaults or per-attack overrides). Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`; lower `stake_alpha` means more concentration.
-2. **Detection.** During the first `immunity_rounds` rounds, attackers are not detected in this simulator (see [`docs/model-boundaries.md`](docs/model-boundaries.md) for the difference from chain immunity). Afterward, each attacker is detected with probability `detector_sensitivity × detectability × (0.5 + 0.5 × strength)`. Honest miners use `honest_false_positive_rate` when set, otherwise `detector_sensitivity × 0.01`. `strength` scales detection only; it does not change miner quality.
+1. **Population.** Honest miners get quality drawn from a normal distribution, a `coldkey` (`coldkey-<uid>`), and a submission fingerprint (`honest-<uid>`). Attackers get role-specific quality multipliers and detectabilities (defaults or per-attack overrides); a plagiarist's base quality is the best honest miner's quality and it copies that miner's submission fingerprint. Attack quality is `base × quality_multiplier × (0.5 + 0.5 × strength)`. Miner and validator stakes follow a normalized power-law distribution controlled by `stake_alpha`; lower `stake_alpha` means more concentration.
+2. **Detection and attacker state machine.** Each round first advances the optional state machine: an attacker is active inside `[entry_round, exit_round]` (inclusive) and not paused; a miner detected in round `r` with `pause_after_detection = P` sits out rounds `r+1 … r+P` and returns at `r+P+1`. Inactive attackers score zero, cannot be detected, and are excluded from the `detection_rate` denominator. Every active attacker is detected with probability `detector_sensitivity × detectability`; `immunity_rounds` does not gate detection and is metadata only (see [`docs/model-boundaries.md`](docs/model-boundaries.md)). Honest miners use `honest_false_positive_rate` when set, otherwise `detector_sensitivity × 0.01`.
 3. **Validator scoring.** Honest validators score quality plus noise. Colluders boost miners in their group and penalize outsiders. Weight copiers copy an honest validator's row with small noise.
 4. **Consensus.** Each validator row is clipped to non-negative values and normalized to sum to 1 (an all-zero row stays zero). With `consensus = "weighted_median"` (default), a stake-weighted median is computed per miner; scores above the median are clipped to the median; clipped scores are aggregated by validator stake and normalized. With `consensus = "mean"`, the stake-weighted arithmetic mean of the normalized rows is normalized instead, without median clipping. If total consensus is zero, all rewards are zero and the run reports `nobody paid`.
-5. **Payout and miner stake overlay.** With `payout = "proportional"` (default), consensus weights become proportional rewards, optionally combined with miner stake via `factor_j = (1 − w) + w · n · stake_j / Σ stake` and renormalized (`w = miner_stake_weight`, default `0.0`, stake-neutral `gross_j = w_j`). With `payout = "winner_take_all"`, only the highest-consensus miner is paid; exact ties go to the lower UID, and the round is burned when the leader's margin over the runner-up is at or below `winner_margin` (default `0.10`).
+5. **Payout, submission cap, and miner stake overlay.** With `payout = "proportional"` (default), consensus weights become proportional rewards, optionally combined with miner stake via `factor_j = (1 − w) + w · n · stake_j / Σ stake` and renormalized (`w = miner_stake_weight`, default `0.0`, stake-neutral `gross_j = w_j`). With `payout = "winner_take_all"`, only the highest-consensus miner is paid; exact ties go to the lower UID, and the round is burned when the leader's margin over the runner-up is at or below `winner_margin` (default `0.10`). With `payout = "per_flaw_once"`, the top-consensus miner is paid the whole round only when a new flaw is surfaced (`flaw_pool` unique flaws, `flaw_discovery_rate` per round); any other round pays nobody and burns its share. With `submission_cap = "content_addressed"`, miners sharing a submission fingerprint form one equivalence class capped at its strongest member's share on the lowest-UID canonical member (applied before the payout rule).
 6. **Accounting.** Reward shares are per-round; the total reward pool over the whole horizon is 1 abstract unit, so each round allocates `1 / rounds` of it. Registration cost is paid once and amortized per round. ROI uses cumulative net reward over total registration cost and is not clipped at zero.
 7. **Reporting.** Round metrics are aggregated with the chosen uncertainty method and rendered to JSON + HTML.
 
@@ -415,16 +431,16 @@ The action runs the simulation, attaches the gate verdict to `result.json`, and 
 
 `examples/snapshot_subnet8.json` is a public, read-only metagraph export from Bittensor mainnet (`finney`) at block 9,678,454. It contains 256 registered neurons: 128 nonzero-stake miners and 16 validators. The top validator holds 47.07% of total alpha stake; the top five hold 95.24%.
 
-The calibrated 200-round run uses the observed stake vectors and 26 attacker miners. Attackers hold 20.31% of miner UIDs. Under the v0.4.0 stake-neutral default (`miner_stake_weight = 0.0`), seed 42 gives attacker reward share `8.67%` (capture ratio `0.427`), detection `39.87%`, and attack ROI `0.667x`. Across 20 seeds, mean attacker share is `8.73%` with a 95% cross-seed range of `[8.36%, 9.07%]`; the result is stable because miner stake no longer enters rewards. The v0.4.0 per-role means are reported in [`docs/reports/v040-subnet8-report.html`](docs/reports/v040-subnet8-report.html).
+The calibrated 200-round run uses the observed stake vectors and 26 attacker miners. Attackers hold 20.31% of miner UIDs. Under the v0.5.0 semantics (`miner_stake_weight = 0.0`), seed 42 gives attacker reward share `6.76%` (capture ratio `0.333`), detection `49.52%`, and attack ROI `0.300x`. Across 20 seeds, mean attacker share is `7.02%` with a 95% cross-seed range of `[6.75%, 7.30%]`; the result is stable because miner stake does not enter rewards. The v0.5.0 per-role means are in `reports/v050-subnet8/report.html`.
 
-| Scenario (seed 42, 200 rounds, default `w = 0.0`) | Attacker share | Capture ratio | Detection | Attack ROI |
+| Scenario (seed 42, 200 rounds, default `w = 0.0`, v0.5.0) | Attacker share | Capture ratio | Detection | Attack ROI |
 |---|---:|---:|---:|---:|
-| Real subnet 8, random role assignment (primary) | 8.67% | 0.427 | 39.87% | 0.667 |
-| Real subnet 8, largest stakes assigned to attackers | 9.15% | 0.451 | 38.60% | 0.760 |
-| Real subnet 8, 50% validator collusion + largest stakes | 9.20% | 0.453 | 36.88% | 0.769 |
-| Synthetic 128-miner / 16-validator control | 8.61% | 0.424 | 39.19% | 0.657 |
+| Real subnet 8, random role assignment (primary) | 6.76% | 0.333 | 49.52% | 0.300 |
+| Real subnet 8, largest stakes assigned to attackers | 7.49% | 0.369 | 47.60% | 0.441 |
+| Real subnet 8, 50% validator collusion + largest stakes | 7.58% | 0.373 | 47.60% | 0.459 |
+| Synthetic 128-miner / 16-validator control | 6.69% | 0.329 | 47.17% | 0.286 |
 
-The strict gate fails only detection (`39.87%` vs `60%`); share, capture, and ROI pass. The `miner_stake_weight = 1.0` ablation is a different model: seed 42 gives `28.92%` share, capture `1.424`, ROI `4.561x`, and 20-seed mean `10.81%` with range `[0.41%, 34.87%]`; largest-stakes stress reaches `92.06%`. Those figures remain in the case study as an explicit ablation showing what a stake-weighted overlay can do when stake concentrates. Full method, per-role table, seed spread, and reproduction commands: [`docs/case-study-subnet8.md`](docs/case-study-subnet8.md).
+The strict gate fails only detection (`49.52%` vs `60%`); share, capture, and ROI pass. The `miner_stake_weight = 1.0` ablation is a different model: seed 42 gives `28.92%` share, capture `1.424`, ROI `4.561x`, and 20-seed mean `10.81%` with range `[0.41%, 34.87%]`; largest-stakes stress reaches `92.06%`. Those figures remain in the case study as an explicit ablation showing what a stake-weighted overlay can do when stake concentrates. The v0.4.x-model table (primary `8.67%` share, `0.427` capture, `39.87%` detection, `0.667` ROI) is kept in `docs/reports/v040-subnet8-report.html`. Full method, per-role table, seed spread, and reproduction commands: [`docs/case-study-subnet8.md`](docs/case-study-subnet8.md).
 
 > The v0.4.0 HTML evidence is [`docs/reports/v040-subnet8-report.html`](docs/reports/v040-subnet8-report.html) and [`docs/reports/v040-subnet8-20seeds-report.html`](docs/reports/v040-subnet8-20seeds-report.html). The v0.3.3 bar chart is `docs/case-subnet8-metrics-v033.png`; the v0.3.1 chart is retained as the `w = 1.0` ablation.
 
@@ -447,8 +463,8 @@ A third-party validator audit site, GlassBox, exposes round-level audit output a
 ## Bittensor fit
 
 - **Track 2 relevance.** The tool is infrastructure for subnet builders, validators, and reviewers. It does not require a subnet of its own, which matches the constraint of a one-person team without a wallet or testnet TAO.
-- **Bittensor concepts modeled.** UID limits, validator stake, miner stake, tempo-like rounds, immunity period, registration cost, alpha emissions as reward shares, row-normalized stake-weighted consensus, and all-zero "nobody paid".
-- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, live metagraph dynamics, chain-identical immunity/deregistration, per-flaw paid-once accounting, a standing champion state across rounds, and a subnet's own scoring code. Winner-take-all payout is modeled as a per-round rule (`payout = "winner_take_all"` with `winner_margin`), not as persistent champion state. `tempo` is provenance metadata only; while the model is round-based, it has no effect. The fixed 1-unit reward pool means a longer horizon does not increase total rewards. See [`docs/model-boundaries.md`](docs/model-boundaries.md) for the remaining semantic gaps (plagiarist quality, immunity, `strength`, stateless rounds). The core simulator never fetches chain data. The optional exporter is a read-only bridge. Pair it with an external scoring harness (e.g. Incentive CI) if you need to measure real cheat payouts and feed them back through `--measured`.
+- **Bittensor concepts modeled.** UID limits, validator stake, miner stake, tempo-like rounds, registration cost, alpha emissions as reward shares, row-normalized stake-weighted consensus, and all-zero "nobody paid".
+- **What is not modeled.** Exact Yuma bond mechanics, chain-level alpha/TAO conversion, pending validator permits, owner cut, live metagraph dynamics, deregistration (so `immunity_rounds` is metadata only), adaptive evasion, a standing champion state across rounds, a coldkey-level emission cap, and a subnet's own scoring code. Since v0.5.0, copy-best plagiarism, the multi-round attacker state machine (`entry_round`, `exit_round`, `pause_after_detection`), per-flaw paid-once payout (`payout = "per_flaw_once"` with `flaw_pool`, `flaw_discovery_rate`), and the content-addressed duplicate-submission cap (`submission_cap = "content_addressed"`) are modeled as approximations; winner-take-all remains a per-round rule, not persistent champion state. `tempo` is provenance metadata only; while the model is round-based, it has no effect. The fixed 1-unit reward pool means a longer horizon does not increase total rewards. See [`docs/model-boundaries.md`](docs/model-boundaries.md) for the remaining boundaries and [`docs/cross-coldkey.md`](docs/cross-coldkey.md) for the duplicate-submission scenario. The core simulator never fetches chain data. The optional exporter is a read-only bridge. Pair it with an external scoring harness (e.g. Incentive CI) if you need to measure real cheat payouts and feed them back through `--measured`.
 
 A metagraph snapshot can be summarized with:
 
@@ -479,7 +495,8 @@ Go-to-market starts with direct design partnerships: run a free audit for a hand
 1. **v0.2 (landed)** — calibrate against real read-only metagraph exports, policy presets, interaction lab, CI action.
 2. **v0.3 (landed)** — live testnet bridge, root subnet fix, emission summaries, zero-stake calibration, measured per-attack parameters, cross-seed uncertainty, sensitivity sweep, Issue #2 fixes, stake-neutral default, and real Incentive CI adapter.
 3. **v0.4 (landed)** — Issue #1 retest, #3, and #4 fixes: zero-reward and zero-cost gate skips, all-round/all-seed per-attack means, winner-take-all payout, independent honest false-positive rate, single-validator subnets, and Incentive CI splitter hotkey scaling.
-4. **v0.5 (planned)** — hosted run history, side-by-side design comparison, GitHub App checks, team permissions, audit export, and a public benchmark index of incentive designs.
+4. **v0.5.0 (landed)** — remaining Issue #2/#4 model semantics: copy-best plagiarist, metadata-only immunity, `strength` as attack power on quality, multi-round attacker state machine, per-flaw paid-once payout with burned rounds, content-addressed duplicate-submission cap, and the cross-coldkey scenario.
+5. **v0.6 (planned)** — hosted run history, side-by-side design comparison, GitHub App checks, team permissions, audit export, and a public benchmark index of incentive designs.
 
 The project does not depend on emissions for revenue. It sells a testing workflow to teams that already have an incentive design to defend.
 
@@ -499,6 +516,7 @@ subnet-red-team-kit/
 │   ├── metrics.py       # bootstrap and cross-seed confidence intervals
 │   ├── gate.py          # named policy presets and gate evaluation
 │   ├── interactions.py  # combined-attack matrix and verdicts
+│   ├── coldkey.py       # cross-coldkey duplicate-submission scenario (v0.5.0)
 │   ├── sensitivity.py   # one-at-a-time sensitivity sweep
 │   ├── incentive_ci.py  # Incentive CI JSON adapter and strategy mapping
 │   ├── report.py        # JSON + self-contained HTML renderer
@@ -527,6 +545,8 @@ subnet-red-team-kit/
 │   ├── case-study-glassbox.md
 │   ├── ci-gate.md
 │   ├── interactions.md
+│   ├── cross-coldkey.md
+│   ├── model-boundaries.md
 │   ├── checkpoint2.md
 │   ├── reports/
 │   ├── 7-day-plan.md
@@ -534,6 +554,7 @@ subnet-red-team-kit/
 ├── scripts/
 │   ├── check_gate.py
 │   ├── run_interactions.py
+│   ├── run_cross_coldkey.py
 │   └── export_metagraph.py
 ├── .github/workflows/ci.yml
 ├── action.yml
@@ -558,7 +579,8 @@ subnet-red-team-kit/
 - Round-to-round CIs understate design uncertainty. Use `--seeds 20` (or more) when comparing designs; subnet 8's cross-seed range is wide.
 - The default configs are illustrative. The subnet 8 case study is calibrated to one point-in-time snapshot, not a prediction.
 - Miner/validator labels come from `validator_permit`; zero-stake neurons are excluded from the calibrated population unless `--include-zero-stake-miners` is used. Pending permits are not modeled separately.
-- Old videos (`assets/subnet-red-team-kit-demo.mp4`, `docs/demo.mp4`, `docs/pitch-2min.mp4`, `docs/pitch-zh-2min.mp4`) are v0.2-era and do not show v0.3.3 or v0.4.0 behavior.
+- Old videos (`assets/subnet-red-team-kit-demo.mp4`, `docs/demo.mp4`, `docs/pitch-2min.mp4`, `docs/pitch-zh-2min.mp4`) are v0.2-era and do not show v0.3.3, v0.4.0, or v0.5.0 behavior.
+- v0.5.0 changed model semantics (copy-best plagiarist, metadata-only immunity, `strength` on quality). Numbers from v0.4.x reports (`docs/reports/v040-*`, `reports/v033-*`) are not comparable with v0.5.0 runs; the v0.5.0 reruns are under `reports/v050-*`.
 
 If you need chain-exact behavior, use the official Bittensor SDK and a testnet. This tool is designed to sit before that step.
 

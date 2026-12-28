@@ -20,9 +20,10 @@ ROLE_LABELS = {
 }
 
 # Default per-attack parameters. A config's [[attacks]] entry can override
-# either value (e.g. with measured numbers from a scoring replay); `strength`
-# is separate and only scales the detection probability linearly from 0.5x to
-# 1.0x of `detectability`.
+# either value (e.g. with measured numbers from a scoring replay).
+# Since v0.5.0 `strength` is an attack-power factor on the quality multiplier
+# (0.5x..1.0x) and no longer scales detection; `detectability` alone drives the
+# detection probability `detector_sensitivity * detectability`.
 DETECTABILITY = {
     "lazy": 0.55,
     "plagiarist": 0.85,
@@ -96,9 +97,15 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                 role="honest",
                 quality=_honest_quality(config, rng),
                 stake=honest_pool[i] if honest_pool is not None else honest_stakes[i],
+                coldkey=f"coldkey-{uid}",
+                submission=f"honest-{uid}",
             )
         )
         uid += 1
+
+    # The best honest miner (highest quality, ties to the lowest UID) is the
+    # copy target for plagiarists since v0.5.0.
+    best_honest = max(miners, key=lambda m: (m.quality, -m.uid))
 
     attack_cursor = 0
     for attack in config.attacks:
@@ -107,8 +114,14 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
             if stake_pool is None
             else []
         )
+        strength_factor = 0.5 + 0.5 * _clip(attack.strength)
         for i in range(attack.count):
-            base_quality = _honest_quality(config, rng)
+            if attack.type == "plagiarist":
+                # Copy the best honest miner's submission and quality; do not
+                # draw an independent honest sample.
+                base_quality = best_honest.quality
+            else:
+                base_quality = _honest_quality(config, rng)
             quality_multiplier = (
                 attack.quality_multiplier
                 if attack.quality_multiplier is not None
@@ -119,7 +132,12 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                 if attack.detectability is not None
                 else DETECTABILITY[attack.type]
             )
-            quality = _clip(base_quality * quality_multiplier)
+            quality = _clip(base_quality * quality_multiplier * strength_factor)
+            submission = (
+                best_honest.submission
+                if attack.type == "plagiarist"
+                else f"{attack.type}-{uid}"
+            )
             if attacker_pool is not None:
                 # Real snapshot stakes already encode Sybil splitting and
                 # colluder concentration. Do not apply synthetic multipliers.
@@ -141,6 +159,15 @@ def build_miners(config: SubnetConfig, rng: random.Random) -> list[Miner]:
                     group=(i % 3) if attack.type == "colluder" else None,
                     detectability=detectability,
                     quality_multiplier=quality_multiplier,
+                    coldkey=f"coldkey-{uid}",
+                    submission=submission,
+                    entry_round=attack.entry_round if attack.entry_round is not None else 0,
+                    exit_round=attack.exit_round,
+                    pause_after_detection=(
+                        attack.pause_after_detection
+                        if attack.pause_after_detection is not None
+                        else 0
+                    ),
                 )
             )
             uid += 1

@@ -1,0 +1,62 @@
+{
+  "base_config": "demo-subnet-a",
+  "rounds": 200,
+  "seed": 42,
+  "duplicates": 8,
+  "variants": [
+    {
+      "key": "single_author",
+      "label": "Single author (reference)",
+      "note": "Reference population with no duplicate submissions.",
+      "duplicate_count": 0,
+      "submission_cap": "off",
+      "attacker_count": 0,
+      "attacker_share": 0.0,
+      "capture_ratio": 0.0,
+      "detection_rate": 0.0,
+      "attack_roi": 0.0,
+      "duplicate_coldkeys_distinct": false,
+      "shared_coldkey_with_author": false,
+      "identical_submission": false
+    },
+    {
+      "key": "cross_coldkey_undefended",
+      "label": "Duplicate coldkeys (no cap)",
+      "note": "Each duplicate sits on its own coldkey and copies the best honest submission.",
+      "duplicate_count": 8,
+      "submission_cap": "off",
+      "attacker_count": 8,
+      "attacker_share": 0.063043,
+      "capture_ratio": 0.50434,
+      "detection_rate": 0.613125,
+      "attack_roi": 2.940157,
+      "duplicate_coldkeys_distinct": true,
+      "shared_coldkey_with_author": false,
+      "identical_submission": true,
+      "author_uid": 15
+    },
+    {
+      "key": "cross_coldkey_capped",
+      "label": "Duplicate coldkeys (content-addressed cap)",
+      "note": "Same population with the content-addressed equivalence-class cap enabled.",
+      "duplicate_count": 8,
+      "submission_cap": "content_addressed",
+      "attacker_count": 8,
+      "attacker_share": 0.0,
+      "capture_ratio": 0.0,
+      "detection_rate": 0.613125,
+      "attack_roi": -1.0,
+      "duplicate_coldkeys_distinct": true,
+      "shared_coldkey_with_author": false,
+      "identical_submission": true,
+      "author_uid": 15
+    }
+  ],
+  "verdict": {
+    "undefended_attacker_share": 0.063043,
+    "capped_attacker_share": 0.0,
+    "invariant_holds": true,
+    "summary": "8 duplicate coldkeys take 6.30% of the reward pool without a cap and 0.00% with the content-addressed cap; the capped class keeps one submission's share on its canonical member."
+  },
+  "method": "All variants share the base config. Duplicate variants add 8 plagiarist miners (strength 0.8); every miner gets its own coldkey, and each plagiarist copies the best honest miner's quality and submission fingerprint. The capped variant sets submission_cap = \"content_addressed\": identical submission fingerprints form one equivalence class, the class keeps at most its strongest member's share on the lowest-UID canonical member, and the remaining weight is renormalized. A coldkey-level cap is a separate layer and is not modeled."
+}

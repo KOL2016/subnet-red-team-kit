@@ -9,7 +9,14 @@ from .config import SubnetConfig
 from .consensus import consensus_deviation, yuma_consensus
 from .metrics import SUMMARY_KEYS, summarize_rounds, summarize_seed_means
 from .models import RoundMetrics, SimulationResult
-from .scoring import compute_rewards, compute_round_metrics, score_round, update_detection
+from .scoring import (
+    FlawLedger,
+    compute_rewards,
+    compute_round_metrics,
+    score_round,
+    update_activity,
+    update_detection,
+)
 
 
 def _per_attack_stats(
@@ -91,31 +98,57 @@ def _run_single(
 
     role_counts: dict[str, int] = {}
     role_detection_sums: dict[str, int] = {}
+    role_active_rounds: dict[str, int] = {}
     role_reward_sums: dict[str, float] = {}
     role_uids: dict[str, list[int]] = {}
     for miner in miners:
         if miner.is_attacker:
             role_counts[miner.role] = role_counts.get(miner.role, 0) + 1
             role_detection_sums[miner.role] = 0
+            role_active_rounds[miner.role] = 0
             role_reward_sums[miner.role] = 0.0
             role_uids.setdefault(miner.role, []).append(miner.uid)
+
+    ledger = (
+        FlawLedger(pool=config.flaw_pool)
+        if config.payout == "per_flaw_once"
+        else None
+    )
 
     result_rounds: list[RoundMetrics] = []
     last_gross: list[float] = []
     attacker_reward_sum = 0.0
 
     for round_index in range(total_rounds):
+        update_activity(miners, round_index)
         update_detection(miners, config, rng, round_index)
         for miner in miners:
-            if miner.is_attacker and miner.detected:
+            if not miner.is_attacker:
+                continue
+            if miner.active:
+                role_active_rounds[miner.role] += 1
+            if miner.detected:
                 role_detection_sums[miner.role] += 1
         score_matrix = score_round(miners, validators, config, rng)
         consensus = yuma_consensus(
             score_matrix, validator_stakes, consensus_mode=config.consensus
         )
         deviation = consensus_deviation(score_matrix, consensus, validator_stakes)
+        new_flaw: bool | None = None
+        if ledger is not None:
+            new_flaw = bool(
+                ledger.can_claim()
+                and sum(consensus) > 0
+                and rng.random() < config.flaw_discovery_rate
+            )
+            if new_flaw:
+                ledger.claim()
         gross_rewards, attack_roi = compute_rewards(
-            consensus, miners, config, horizon_rounds=total_rounds
+            consensus,
+            miners,
+            config,
+            horizon_rounds=total_rounds,
+            new_flaw=new_flaw,
         )
         for role, uids in role_uids.items():
             role_reward_sums[role] += sum(gross_rewards[uid] for uid in uids)
@@ -139,7 +172,11 @@ def _run_single(
         miner.final_reward = last_gross[miner.uid] if miner.uid < len(last_gross) else 0.0
 
     role_mean_detection = {
-        role: role_detection_sums[role] / (role_counts[role] * total_rounds)
+        role: (
+            role_detection_sums[role] / role_active_rounds[role]
+            if role_active_rounds[role] > 0
+            else 0.0
+        )
         for role in role_counts
     }
 
@@ -150,6 +187,7 @@ def _run_single(
     summary["validator_count"] = len(validators)
     summary["attacker_count"] = sum(1 for m in miners if m.is_attacker)
     summary["honest_count"] = sum(1 for m in miners if not m.is_attacker)
+    summary["flaws_claimed"] = ledger.claimed if ledger is not None else 0
     nobody_paid_rounds = sum(1 for round_metrics in result_rounds if round_metrics.nobody_paid)
     summary["nobody_paid_rounds"] = nobody_paid_rounds
     summary["payout_status"] = (
@@ -211,6 +249,7 @@ def run_simulation(
     summary["validator_count"] = representative.summary["validator_count"]
     summary["attacker_count"] = representative.summary["attacker_count"]
     summary["honest_count"] = representative.summary["honest_count"]
+    summary["flaws_claimed"] = representative.summary.get("flaws_claimed", 0)
     summary["representative_seed"] = seed_list[0]
     nobody_paid_seeds = sum(
         1 for run in runs if run.summary.get("payout_status") == "nobody paid"

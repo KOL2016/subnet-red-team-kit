@@ -32,7 +32,19 @@ MINER_ATTACK_TYPES = ("lazy", "plagiarist", "sybil", "colluder", "spammer")
 VALIDATOR_ATTACK_TYPES = ("weight_copier",)
 ALL_ATTACK_TYPES = MINER_ATTACK_TYPES + VALIDATOR_ATTACK_TYPES
 CONSENSUS_MODES = ("weighted_median", "mean")
-PAYOUT_MODES = ("proportional", "winner_take_all")
+PAYOUT_MODES = ("proportional", "winner_take_all", "per_flaw_once")
+SUBMISSION_CAP_MODES = ("off", "content_addressed")
+
+
+def _optional_nonneg_int(item: dict[str, Any], key: str, attack_type: str) -> int | None:
+    value = item.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ConfigError(
+            f"attack {attack_type!r} {key} must be a non-negative integer or omitted"
+        )
+    return value
 
 
 @dataclass(frozen=True)
@@ -42,10 +54,23 @@ class AttackSpec:
     strength: float = 0.7
     quality_multiplier: float | None = None
     detectability: float | None = None
+    # Optional multi-round attacker state machine (v0.5.0): a hotkey can join
+    # late (`entry_round`), leave after a deadline (`exit_round`, inclusive), and
+    # sit out `pause_after_detection` rounds after each detection.
+    entry_round: int | None = None
+    exit_round: int | None = None
+    pause_after_detection: int | None = None
 
     @property
     def uses_measured_overrides(self) -> bool:
         return self.quality_multiplier is not None or self.detectability is not None
+
+    @property
+    def is_stateful(self) -> bool:
+        return any(
+            value is not None
+            for value in (self.entry_round, self.exit_round, self.pause_after_detection)
+        )
 
 
 @dataclass(frozen=True)
@@ -76,6 +101,11 @@ class SubnetConfig:
     consensus: str = "weighted_median"
     collusion_boost: float = 0.25
     attacks: tuple[AttackSpec, ...] = field(default_factory=tuple)
+    # v0.5.0: content-addressed duplicate-submission cap ("off" by default),
+    # and the per-flaw paid-once payout parameters.
+    submission_cap: str = "off"
+    flaw_pool: int = 8
+    flaw_discovery_rate: float = 0.25
 
     @property
     def miner_attack_count(self) -> int:
@@ -158,6 +188,17 @@ class SubnetConfig:
             raise ConfigError("miner_stake_weight must be between 0 and 1")
         if self.payout not in PAYOUT_MODES:
             raise ConfigError(f"payout must be one of {PAYOUT_MODES}")
+        if self.submission_cap not in SUBMISSION_CAP_MODES:
+            raise ConfigError(f"submission_cap must be one of {SUBMISSION_CAP_MODES}")
+        if (
+            isinstance(self.flaw_pool, bool)
+            or not isinstance(self.flaw_pool, int)
+            or self.flaw_pool < 1
+        ):
+            raise ConfigError("flaw_pool must be a positive integer")
+        _require_finite("flaw_discovery_rate", self.flaw_discovery_rate)
+        if not 0 <= self.flaw_discovery_rate <= 1:
+            raise ConfigError("flaw_discovery_rate must be between 0 and 1")
         if not math.isfinite(self.winner_margin) or self.winner_margin < 0:
             raise ConfigError("winner_margin must be a finite number >= 0")
         if self.honest_false_positive_rate is not None:
@@ -223,6 +264,22 @@ class SubnetConfig:
                     raise ConfigError(
                         f"attack {attack.type!r} detectability must be between 0 and 1"
                     )
+            for field_name in ("entry_round", "exit_round", "pause_after_detection"):
+                value = getattr(attack, field_name)
+                if value is None:
+                    continue
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise ConfigError(
+                        f"attack {attack.type!r} {field_name} must be a non-negative integer or omitted"
+                    )
+            if (
+                attack.entry_round is not None
+                and attack.exit_round is not None
+                and attack.exit_round < attack.entry_round
+            ):
+                raise ConfigError(
+                    f"attack {attack.type!r} exit_round must be >= entry_round"
+                )
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
@@ -249,6 +306,9 @@ class SubnetConfig:
             "stake_assignment": self.stake_assignment,
             "consensus": self.consensus,
             "collusion_boost": self.collusion_boost,
+            "submission_cap": self.submission_cap,
+            "flaw_pool": self.flaw_pool,
+            "flaw_discovery_rate": self.flaw_discovery_rate,
             "attacks": [
                 {
                     "type": a.type,
@@ -262,6 +322,21 @@ class SubnetConfig:
                     **(
                         {"detectability": a.detectability}
                         if a.detectability is not None
+                        else {}
+                    ),
+                    **(
+                        {"entry_round": a.entry_round}
+                        if a.entry_round is not None
+                        else {}
+                    ),
+                    **(
+                        {"exit_round": a.exit_round}
+                        if a.exit_round is not None
+                        else {}
+                    ),
+                    **(
+                        {"pause_after_detection": a.pause_after_detection}
+                        if a.pause_after_detection is not None
                         else {}
                     ),
                 }
@@ -351,6 +426,11 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
                 float(strength),
                 float(quality_multiplier) if quality_multiplier is not None else None,
                 float(detectability) if detectability is not None else None,
+                entry_round=_optional_nonneg_int(item, "entry_round", attack_type),
+                exit_round=_optional_nonneg_int(item, "exit_round", attack_type),
+                pause_after_detection=_optional_nonneg_int(
+                    item, "pause_after_detection", attack_type
+                ),
             )
         )
 
@@ -396,6 +476,9 @@ def from_dict(raw: dict[str, Any]) -> SubnetConfig:
         consensus=str(raw.get("consensus", "weighted_median")),
         collusion_boost=_as_float(raw, "collusion_boost", 0.25),
         attacks=tuple(attacks),
+        submission_cap=str(raw.get("submission_cap", "off")),
+        flaw_pool=_as_int(raw, "flaw_pool", 8),
+        flaw_discovery_rate=_as_float(raw, "flaw_discovery_rate", 0.25),
     )
     config.validate()
     return config
@@ -427,7 +510,7 @@ rounds = 200
 num_miners = 64
 num_validators = 16
 tempo = 360  # snapshot metadata only; does not change round-based results
-immunity_rounds = 10  # early-round detection suppression; not chain-identical
+immunity_rounds = 10  # provenance metadata only; chain immunity protects against deregistration, not detection
 colluder_validator_fraction = 0.15
 weight_copier_fraction = 0.15
 stake_alpha = 1.6
@@ -439,16 +522,30 @@ registration_cost = 0.002
 # 0.0 = stake-neutral miner payouts (matches chain behavior for zero-stake paid miners).
 # Nonzero values are an explicit opt-in stake-weighting experiment.
 miner_stake_weight = 0.0
-# "proportional" (default) or "winner_take_all". Winner-take-all pays the top
-# consensus UID only; exact ties go to the lower UID, and a runner-up within
-# winner_margin (relative) makes the round pay nobody.
+# "proportional" (default), "winner_take_all", or "per_flaw_once".
+# - winner_take_all pays the top consensus UID only; exact ties go to the lower
+#   UID, and a runner-up within winner_margin (relative) burns the round.
+# - per_flaw_once pays the top consensus UID only when a new reward-rule flaw is
+#   surfaced in that round (flaw_pool unique flaws, flaw_discovery_rate per
+#   round). Any round without a new flaw burns its pool share.
 payout = "proportional"
 winner_margin = 0.10
+# "off" (default) or "content_addressed": cap each equivalence class of
+# byte-identical submissions at one submission's share (duplicate coldkeys
+# cannot out-earn the original author).
+submission_cap = "off"
+flaw_pool = 8
+flaw_discovery_rate = 0.25
 # Optional explicit honest false-positive rate. When omitted, the model uses
 # detector_sensitivity * 0.01.
 # honest_false_positive_rate = 0.005
 consensus = "weighted_median"
 collusion_boost = 0.25
+
+# Optional multi-round attacker state machine per [[attacks]] block:
+# entry_round = 30          # 0-based first round the hotkey is active
+# exit_round = 150          # inclusive last round (deadline / seal)
+# pause_after_detection = 5 # sit out this many rounds after each detection
 
 [[attacks]]
 type = "lazy"

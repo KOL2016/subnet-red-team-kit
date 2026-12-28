@@ -78,6 +78,9 @@ def _attacker_share_variant(config: SubnetConfig, factor: float) -> SubnetConfig
                     strength=attack.strength,
                     quality_multiplier=attack.quality_multiplier,
                     detectability=attack.detectability,
+                    entry_round=attack.entry_round,
+                    exit_round=attack.exit_round,
+                    pause_after_detection=attack.pause_after_detection,
                 )
             )
     return replace(config, attacks=tuple(attacks))

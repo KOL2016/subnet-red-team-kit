@@ -18,6 +18,14 @@ class Miner:
     final_reward: float = 0.0
     detectability: float | None = None
     quality_multiplier: float | None = None
+    # v0.5.0: identity, submission fingerprint, and multi-round state machine.
+    coldkey: str | None = None
+    submission: str | None = None
+    active: bool = True
+    entry_round: int = 0
+    exit_round: int | None = None
+    pause_after_detection: int = 0
+    paused_until: int = 0
 
     @property
     def is_attacker(self) -> bool:
@@ -40,6 +48,12 @@ class Miner:
                 if self.quality_multiplier is not None
                 else None
             ),
+            "coldkey": self.coldkey,
+            "submission": self.submission,
+            "active": self.active,
+            "entry_round": self.entry_round,
+            "exit_round": self.exit_round,
+            "pause_after_detection": self.pause_after_detection,
         }
 
 

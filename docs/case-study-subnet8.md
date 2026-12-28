@@ -16,6 +16,14 @@ integration surfaces are documented in [interoperability.md](interoperability.md
 > Reports: [v0.3.3 seed-42 report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-subnet8-report.html) ·
 > [v0.3.3 20-seed report](https://kol2016.github.io/subnet-red-team-kit/reports/v033-subnet8-20seeds-report.html) ·
 > [v0.3.1 `w = 1.0` ablation report](https://kol2016.github.io/subnet-red-team-kit/reports/v031-subnet8-report.html)
+>
+> **v0.5.0 model update (2026-12-28).** Model semantics changed (copy-best
+> plagiarist, metadata-only immunity, `strength` on quality; see
+> [`model-boundaries.md`](model-boundaries.md)). The tables on this page are
+> v0.4.x-model numbers. v0.5.0 reruns live in `reports/v050-subnet8*`; seed 42
+> gives attacker share `6.76%` (capture `0.333`), detection `49.52%`, ROI
+> `0.300`; the 20-seed mean is `7.02%` with a 95% cross-seed range of
+> `[6.75%, 7.30%]`. The strict gate still fails only detection.
 
 ## Snapshot
 

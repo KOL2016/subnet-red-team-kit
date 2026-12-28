@@ -4,6 +4,30 @@ All notable changes to Subnet Red Team Kit are recorded here. The project uses
 semantic versions for public releases and keeps the CLI and JSON schema
 backward-compatible within a minor line unless a change is called out.
 
+## 0.5.0 — 2026-12-28
+
+Model-semantics release. Closes the remaining semantic gaps from [Issue #2 — OoJae / Clearance](https://github.com/KOL2016/subnet-red-team-kit/issues/2) (#4 copier quality, #5 immunity, #6 strength, and the multi-round "attacks with a memory" list), the paid-once rule from [Issue #4 — mryavascann / Loophole](https://github.com/KOL2016/subnet-red-team-kit/issues/4), and adds the cross-coldkey duplicate-submission scenario requested by DREAM (@dreamchaser_eth, AXIOM v2.3).
+
+### Changed — model semantics
+
+- **Plagiarists copy the best honest miner (Issue #2, #4).** `build_miners()` no longer draws a fresh honest-quality sample for a plagiarist. Each plagiarist takes the highest-quality honest miner (ties to the lowest UID) as its base quality and copies that miner's submission fingerprint, then applies `quality_multiplier × strength_factor`. Every miner now carries a `coldkey` (`coldkey-<uid>`) and a `submission` fingerprint so copy identity can be checked from the output.
+- **Immunity is provenance metadata (Issue #2, #5).** `immunity_rounds` no longer suppresses detection. Detection probability is `detector_sensitivity × detectability`, which matches on-chain behavior where immunity protects a new UID from deregistration while validators can still score it zero; the simulator has no deregistration, so the field no longer changes any result. Existing configs that set `immunity_rounds` keep parsing; only the numbers move.
+- **`strength` is attack power on quality, not a detection multiplier (Issue #2, #6).** Attack quality is `quality_multiplier × (0.5 + 0.5 × strength)`; detection depends only on `detectability`. A stronger attack now earns more and is no easier to catch.
+- **Multi-round attacker state machine (Issue #2, "attacks with a memory").** Attack blocks accept optional `entry_round` (first active round, 0-based), `exit_round` (inclusive last active round), and `pause_after_detection` (rounds an attacker sits out after each detection). Inactive attackers score zero for every validator, cannot be detected, and drop out of the `detection_rate` denominator. Defaults (entry 0, no exit, no pause) reproduce the old stateless behavior.
+- **Per-flaw paid-once payout (Issue #4).** New `payout = "per_flaw_once"` with `flaw_pool` (default 8) and `flaw_discovery_rate` (default 0.25). `FlawLedger` tracks unique flaws; a round pays the top-consensus miner the whole pool only when a new flaw is surfaced (`new_flaw=True`), otherwise every miner gets zero and the round share is burned. `compute_rewards(..., new_flaw=...)` raises `ValueError` if the flag is missing under this mode. `summary.flaws_claimed`, `summary.nobody_paid_rounds`, and the per-round `nobody_paid` flag expose the ledger state.
+- **Content-addressed duplicate-submission cap.** New `submission_cap = "off" | "content_addressed"`. Under `content_addressed`, miners sharing one submission fingerprint form an equivalence class that keeps at most its strongest member's share, assigned to the lowest-UID canonical member; other members are zeroed and the remaining weight is renormalized. The cap runs before the payout rule, so `winner_take_all` and `per_flaw_once` see the capped distribution.
+- **Report text.** The "Method and limits" section of the HTML report was rewritten for the new semantics (immunity, strength, copy-best plagiarist, state machine, per-flaw payout, submission cap).
+
+### Added
+
+- **Cross-coldkey duplicate-submission scenario** (`redteam/coldkey.py`, `scripts/run_cross_coldkey.py`). Runs three variants on one base config — single author (reference), `k` duplicate coldkeys with no cap, and `k` duplicate coldkeys with `submission_cap = "content_addressed"` — and records whether the duplicate coldkeys are distinct, share no coldkey with the copied author, and post an identical submission. Saved output: `reports/v050-cross-coldkey/cross-coldkey.json` and `.md`. Docs: [`docs/cross-coldkey.md`](docs/cross-coldkey.md). Credit to DREAM / AXIOM for the scenario.
+- **21 new regression tests (total 138).** `tests/test_model_v050.py`: copy-best plagiarist quality and submission, immunity rounds not changing results, immunity not suppressing detection, strength raising share without changing detection, strength scaling the quality multiplier, late entry, inclusive exit deadline, post-detection pause state machine, lifecycle config round-trip and validation, per-flaw paid-once winner/burn, zero discovery rate, `new_flaw` requirement, `FlawLedger` claims, new config validation; `tests/test_cross_coldkey.py`: equivalence-class cap unit tests (cap invariant, unique submissions untouched, cap before payout rule) and scenario tests (distinct coldkeys, identical submission, cap invariant, determinism, Markdown).
+
+### Documented
+
+- [`docs/model-boundaries.md`](docs/model-boundaries.md) rewritten: immunity joins the metadata-only list, the old six semantic gaps are marked closed with what replaced them, and the remaining boundaries are stated (no deregistration, exogenous detection, scalar quality, approximate flaw-discovery hazard, coldkey-level cap not modeled).
+- [`docs/cross-coldkey.md`](docs/cross-coldkey.md) records the scenario, numbers, invariant, and DREAM's finding.
+
 ## 0.4.2 — 2026-12-27
 
 Follow-up to ClearNet's v0.4.1 retest (two non-blocking edge cases reported in Telegram DM).

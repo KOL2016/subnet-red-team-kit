@@ -245,7 +245,26 @@ They confirmed all four configs ran first try and `quality_multiplier` /
 |---:|---|---|
 | 1 | Attack stopped by consensus (0% share, -1.0x ROI) still failed gate on detection 0% | Gate skips detection when `attacker_reward_share <= 1e-12`, with an explicit reason |
 | 2 | `--seeds 10` per-role lines came from the first seed while labelled as means | Per-attack rows aggregate all seeds (`seed_count`), CLI/table/bar chart use the means, and labels state `mean over N seeds` |
-| 3 | Each flaw paid once and non-finding rounds burn; kit pays pot every round | Documented as a known boundary in [`model-boundaries.md`](model-boundaries.md); per-flaw paid-once state is not implemented |
+| 3 | Each flaw paid once and non-finding rounds burn; kit pays pot every round | Documented as a known boundary in v0.4.0; implemented in v0.5.0 as `payout = "per_flaw_once"` with `flaw_pool` and `flaw_discovery_rate`, where rounds without a new flaw pay nobody and burn their share |
+
+## v0.5.0 closure — Issue #2, Issue #4, and AXIOM (28 December 2026)
+
+- **Issue #2 (OoJae / Clearance), remaining model items:** #4 copiers copy the
+  best honest miner's quality and submission fingerprint; #5 `immunity_rounds`
+  no longer gates detection (metadata only); #6 `strength` scales attack
+  quality (0.5×–1.0×) and not detection; multi-round "attacks with a memory"
+  are modeled with `entry_round`, inclusive `exit_round`, and
+  `pause_after_detection`. Regression tests: `tests/test_model_v050.py`.
+- **Issue #4 (mryavascann / Loophole), item 3:** `payout = "per_flaw_once"`
+  with a `FlawLedger` (`flaw_pool`, `flaw_discovery_rate`); rounds without a
+  new flaw pay nobody and burn their share.
+- **DREAM (@dreamchaser_eth, AXIOM v2.3, https://github.com/jj199-lab/axiom):**
+  cross-coldkey duplicate-submission scenario added as `redteam/coldkey.py`,
+  `scripts/run_cross_coldkey.py`, and [`cross-coldkey.md`](cross-coldkey.md);
+  `submission_cap = "content_addressed"` caps an equivalence class of identical
+  submissions at one share on its lowest-UID canonical member.
+
+These are model-level fixes; no external tester has re-run v0.5.0 yet.
 
 ## Other conversations (not submission evidence)
 
@@ -265,7 +284,8 @@ They confirmed all four configs ran first try and `quality_multiplier` /
   `inflater` stays unmapped by default (Swift Bot Labs advises `spammer` only
   as an explicit `--map` choice); `unmapped_details` exposes its highest ratio
   and case.
-- Remaining design gaps from Issues #2–#4: plagiarist copying the best honest
-  miner, per-flaw paid-once, standing-champion state, immunity semantics,
-  `strength` payoff separation, and multi-round memory. They stay documented in
-  [`model-boundaries.md`](model-boundaries.md) for the next minor line.
+- Remaining design gaps from Issues #2–#4 were closed at the model level in
+  v0.5.0 (see the closure section above). What remains is listed under
+  "Remaining gaps" in [`model-boundaries.md`](model-boundaries.md): no
+  deregistration, exogenous detection, scalar quality, approximate flaw
+  discovery, no standing champion, fixed reward pool, and no coldkey-level cap.

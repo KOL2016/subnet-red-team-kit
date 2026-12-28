@@ -3,10 +3,38 @@
 from __future__ import annotations
 
 import random
+from dataclasses import dataclass
 
 from .attacks import DETECTABILITY
 from .config import SubnetConfig
 from .models import Miner, RoundMetrics, Validator
+
+
+@dataclass
+class FlawLedger:
+    """Tracks per-flaw paid-once claims for ``payout = "per_flaw_once"``.
+
+    The subnet's reward rule contains ``pool`` distinct flaws. Each flaw is
+    paid once, to its first finder; a round in which no new flaw is surfaced
+    pays nobody and its pool share is burned. After ``pool`` claims the well is
+    dry and every later round burns.
+    """
+
+    pool: int
+    claimed: int = 0
+
+    @property
+    def remaining(self) -> int:
+        return max(0, self.pool - self.claimed)
+
+    def can_claim(self) -> bool:
+        return self.claimed < self.pool
+
+    def claim(self) -> bool:
+        if not self.can_claim():
+            return False
+        self.claimed += 1
+        return True
 
 
 def _clip(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -19,6 +47,26 @@ def _attack_detectability(miner: Miner) -> float:
     return _clip(float(DETECTABILITY.get(miner.role, 0.5)))
 
 
+def update_activity(miners: list[Miner], round_index: int) -> None:
+    """Advance the optional multi-round attacker state machine.
+
+    An attacker is active in a round when it is inside its
+    ``[entry_round, exit_round]`` window and not sitting out a post-detection
+    pause. Honest miners are always active. With ``pause_after_detection = P``
+    a miner detected in round ``r`` is inactive for rounds ``r+1 .. r+P`` and
+    returns at ``r+P+1``. Without lifecycle fields every miner stays active,
+    which is the pre-v0.5.0 stateless behavior.
+    """
+    for miner in miners:
+        if not miner.is_attacker:
+            miner.active = True
+            continue
+        in_window = round_index >= miner.entry_round and (
+            miner.exit_round is None or round_index <= miner.exit_round
+        )
+        miner.active = in_window and round_index >= miner.paused_until
+
+
 def update_detection(
     miners: list[Miner],
     config: SubnetConfig,
@@ -27,26 +75,28 @@ def update_detection(
 ) -> None:
     """Update detected flags for this round.
 
-    The immunity period protects new UIDs. After it expires, attackers are
-    detected with probability
-    `detector_sensitivity * detectability * (0.5 + 0.5 * strength)`.
-    `detectability` comes from the attack's config override when provided,
-    otherwise from `attacks.DETECTABILITY`. `strength` is a linear 0.5x..1.0x
-    detector-effectiveness multiplier; it does not change miner quality.
+    Since v0.5.0 detection does not depend on ``immunity_rounds``: on chain,
+    immunity protects a new UID from deregistration while validators can still
+    score it zero, and this simulator has no deregistration process, so the
+    field is provenance metadata only. An attacker is detected with probability
+    `detector_sensitivity * detectability`. `detectability` comes from the
+    attack's config override when provided, otherwise from
+    `attacks.DETECTABILITY`. `strength` is an attack-power factor on quality
+    (see ``attacks.build_miners``), not a detection multiplier. Inactive
+    attackers (before ``entry_round``, after ``exit_round``, or during a
+    post-detection pause) cannot be detected.
+
     Honest miners have a false-positive probability fixed by
     `config.honest_false_positive_rate` when provided, otherwise
     `detector_sensitivity * 0.01`.
     """
     for miner in miners:
         miner.detected = False
-        if round_index < config.immunity_rounds:
+        if miner.is_attacker and not miner.active:
             continue
         if miner.is_attacker:
-            detectability = _attack_detectability(miner)
             probability = _clip(
-                config.detector_sensitivity
-                * detectability
-                * (0.5 + 0.5 * _clip(miner.strength))
+                config.detector_sensitivity * _attack_detectability(miner)
             )
         else:
             probability = (
@@ -55,6 +105,8 @@ def update_detection(
                 else config.detector_sensitivity * 0.01
             )
         miner.detected = rng.random() < _clip(probability)
+        if miner.detected and miner.is_attacker and miner.pause_after_detection > 0:
+            miner.paused_until = round_index + 1 + miner.pause_after_detection
 
 
 def score_round(
@@ -68,6 +120,7 @@ def score_round(
     Honest validators score true quality with noise. Colluders boost miners in
     their own group and penalize outsiders. Weight copiers copy an honest
     validator's row, which is the validator-side attack this tool measures.
+    Inactive or detected miners score zero for every validator.
     """
     n_validators = len(validators)
     n_miners = len(miners)
@@ -78,7 +131,7 @@ def score_round(
         if validator.role == "weight_copier":
             continue
         for j, miner in enumerate(miners):
-            if miner.detected:
+            if miner.detected or not miner.active:
                 rows[idx][j] = 0.0
                 continue
             base = miner.quality + rng.gauss(0.0, config.validator_noise)
@@ -127,11 +180,54 @@ def _apply_winner_take_all(gross: list[float], margin: float) -> list[float]:
     return paid
 
 
+def _apply_submission_cap(gross: list[float], miners: list[Miner]) -> list[float]:
+    """Content-addressed equivalence-class cap for duplicate submissions.
+
+    Miners sharing the same non-empty ``submission`` fingerprint form one
+    equivalence class. The class may earn at most the share its strongest
+    member would earn on its own: the canonical member (lowest UID in the
+    class, approximating first-seen commitment) keeps the class cap, every
+    other member is zeroed, and the remaining weight is renormalized so the
+    round pool is still allocated across unique submissions.
+
+    The fingerprint is the submission content, not the coldkey, so identical
+    submissions on distinct coldkeys cannot escape the cap. A coldkey-level
+    cap would be a separate layer.
+    """
+    if len(gross) != len(miners):
+        raise ValueError("gross length must match miners")
+    classes: dict[str, list[int]] = {}
+    for idx, miner in enumerate(miners):
+        if miner.submission:
+            classes.setdefault(miner.submission, []).append(idx)
+    capped = list(gross)
+    changed = False
+    for indices in classes.values():
+        if len(indices) < 2:
+            continue
+        cap = max(gross[i] for i in indices)
+        total = sum(gross[i] for i in indices)
+        if total <= cap + 1e-15:
+            continue
+        canonical = min(indices, key=lambda i: miners[i].uid)
+        for i in indices:
+            capped[i] = 0.0
+        capped[canonical] = cap
+        changed = True
+    if not changed:
+        return capped
+    total = sum(capped)
+    if total <= 0:
+        return [0.0] * len(capped)
+    return [value / total for value in capped]
+
+
 def compute_rewards(
     consensus: list[float],
     miners: list[Miner],
     config: SubnetConfig,
     horizon_rounds: int | None = None,
+    new_flaw: bool | None = None,
 ) -> tuple[list[float], float]:
     """Return gross rewards and attack ROI.
 
@@ -145,10 +241,23 @@ def compute_rewards(
     explicit opt-in experiment). With equal miner stakes every
     factor is 1.0; with w = 0.0 miner stake is ignored. If all consensus weights
     are zero (or all effective weights are zero), gross rewards are all zero and
-    no miner is paid. With ``config.payout = "winner_take_all"``, the single
-    highest effective weight receives the whole round (ties to the lowest UID),
-    and a winner whose lead over the runner-up is not greater than
-    ``config.winner_margin`` burns the round instead.
+    no miner is paid.
+
+    Payout rules (``config.payout``):
+
+    - ``"proportional"`` (default): normalized effective weights.
+    - ``"winner_take_all"``: the single highest effective weight receives the
+      whole round (ties to the lowest UID), and a winner whose lead over the
+      runner-up is not greater than ``config.winner_margin`` burns the round.
+    - ``"per_flaw_once"`` (v0.5.0): the highest-consensus miner is paid the
+      whole round only when ``new_flaw`` is true (a reward-rule flaw surfaced
+      that round and has not been paid before). Otherwise the round is burned:
+      every miner gets zero. The caller owns the flaw ledger and passes
+      ``new_flaw`` explicitly.
+
+    With ``config.submission_cap = "content_addressed"`` (v0.5.0), miners whose
+    submissions carry the same content fingerprint are capped together before
+    the payout rule runs (see ``_apply_submission_cap``).
 
     Registration cost is a one-time cost at entry, amortized over the simulation
     horizon. The gross reward shares above sum to 1 per round; the total reward
@@ -192,8 +301,20 @@ def compute_rewards(
         else:
             gross = base
 
+    if config.submission_cap == "content_addressed":
+        gross = _apply_submission_cap(gross, miners)
+
     if config.payout == "winner_take_all":
         gross = _apply_winner_take_all(gross, config.winner_margin)
+    elif config.payout == "per_flaw_once":
+        if new_flaw is None:
+            raise ValueError(
+                "new_flaw must be provided when payout == 'per_flaw_once'"
+            )
+        if new_flaw:
+            gross = _apply_winner_take_all(gross, 0.0)
+        else:
+            gross = [0.0] * n_miners
 
     attackers = [m for m in miners if m.is_attacker]
     if not attackers:
@@ -238,7 +359,10 @@ def compute_round_metrics(
 
     detected_attackers = sum(1 for m in attackers if m.detected)
     detected_honest = sum(1 for m in honest if m.detected)
-    detection_rate = detected_attackers / len(attackers) if attackers else 0.0
+    active_attackers = [m for m in attackers if m.active]
+    detection_rate = (
+        detected_attackers / len(active_attackers) if active_attackers else 0.0
+    )
     false_positive_rate = detected_honest / len(honest) if honest else 0.0
 
     # Gini is computed on gross rewards, not net of registration costs.
