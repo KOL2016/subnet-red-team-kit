@@ -81,6 +81,51 @@ class SubmissionCapTests(unittest.TestCase):
         self.assertAlmostEqual(gross_cap[0], 0.6, places=9)
         self.assertAlmostEqual(gross_cap[3], 0.4, places=9)
 
+    def test_cap_skips_zero_score_members_when_choosing_canonical(self) -> None:
+        """The cap must not pay a zero-score member just because it has the lowest UID."""
+        miners = [
+            Miner(
+                uid=0,
+                role="honest",
+                quality=0.0,
+                stake=0.1,
+                coldkey="coldkey-0",
+                submission="same",
+            ),
+            Miner(
+                uid=1,
+                role="plagiarist",
+                quality=0.35,
+                stake=0.1,
+                coldkey="coldkey-1",
+                submission="same",
+            ),
+            Miner(
+                uid=2,
+                role="plagiarist",
+                quality=0.35,
+                stake=0.1,
+                coldkey="coldkey-2",
+                submission="same",
+            ),
+            Miner(
+                uid=3,
+                role="honest",
+                quality=0.30,
+                stake=0.1,
+                coldkey="coldkey-3",
+                submission="other",
+            ),
+        ]
+        cfg = replace(self.base, attacks=(), submission_cap="content_addressed")
+        gross, _ = compute_rewards([0.0, 0.35, 0.35, 0.30], miners, cfg, horizon_rounds=1)
+        # UID 0 scored zero, so the lowest-UID positive scorer (UID 1) keeps
+        # the class share instead of resurrecting UID 0.
+        self.assertAlmostEqual(gross[0], 0.0, places=12)
+        self.assertAlmostEqual(gross[1], 0.35 / 0.65, places=9)
+        self.assertAlmostEqual(gross[2], 0.0, places=12)
+        self.assertAlmostEqual(gross[3], 0.30 / 0.65, places=9)
+
     def test_cap_does_not_punish_unique_submissions(self) -> None:
         miners = [
             Miner(

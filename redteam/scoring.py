@@ -185,10 +185,11 @@ def _apply_submission_cap(gross: list[float], miners: list[Miner]) -> list[float
 
     Miners sharing the same non-empty ``submission`` fingerprint form one
     equivalence class. The class may earn at most the share its strongest
-    member would earn on its own: the canonical member (lowest UID in the
-    class, approximating first-seen commitment) keeps the class cap, every
-    other member is zeroed, and the remaining weight is renormalized so the
-    round pool is still allocated across unique submissions.
+    member would earn on its own: the canonical member (lowest UID among
+    positive-score members of the class, approximating first-seen
+    commitment) keeps the class cap, every other member is zeroed, and the
+    remaining weight is renormalized so the round pool is still allocated
+    across unique submissions.
 
     The fingerprint is the submission content, not the coldkey, so identical
     submissions on distinct coldkeys cannot escape the cap. A coldkey-level
@@ -209,7 +210,10 @@ def _apply_submission_cap(gross: list[float], miners: list[Miner]) -> list[float
         total = sum(gross[i] for i in indices)
         if total <= cap + 1e-15:
             continue
-        canonical = min(indices, key=lambda i: miners[i].uid)
+        canonical = min(
+            (i for i in indices if gross[i] > 0),
+            key=lambda i: miners[i].uid,
+        )
         for i in indices:
             capped[i] = 0.0
         capped[canonical] = cap
